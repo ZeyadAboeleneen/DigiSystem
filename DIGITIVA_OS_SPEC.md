@@ -1,6 +1,24 @@
-# Digitiva OS — Complete Build Brief
+# Digitiva OS — Complete Build Brief (v1.1)
 
-> **How to use this document.** This is the full specification for an internal operations app for Digitiva. Build it from scratch, phase by phase, in the order given in section 12. Do not add features outside this document without asking. Where this document says "configurable", store the value in the database, never hard-code it. Where it says "never invent", the system must show an empty or "not enough data" state instead of a guess.
+> **How to use this document.** This is the full specification for an internal operations app for Digitiva. Build it phase by phase, in the order given in section 12. Do not add features outside this document without asking. Where this document says "configurable", store the value in the database, never hard-code it. Where it says "never invent", the system must show an empty or "not enough data" state instead of a guess.
+
+### Changes in v1.1 (decided 2026-12-21)
+
+- **Split model fixed.** Costs come out first, then the treasury cut, then the partners. The renewal margin is display-only and is no longer added to profit, because the old formula counted it twice (§6.2).
+- **Treasury % is per month and can be 0.** When it is lowered, the difference goes to the partners (§4.9).
+- **Partner balance** is a new running account per partner. It records shares not yet withdrawn, money a partner paid out of pocket, loans in both directions, and payouts (§4.10).
+- **Deficits.** A month that loses money is covered by the treasury. If the treasury cannot cover it, the system asks for a loan from a partner (§6.3).
+- **Treasury loans to a partner** are deducted automatically from that partner's next share (§6.3).
+- **Wallets** are new. Every pound sits somewhere: Zeyad's InstaPay, Rawan's InstaPay, the company Vodafone Cash, cash in hand (§4.6).
+- **Renewal cycles** are new, so renewal history is never overwritten (§4.5).
+- **Invoices** are now a table, numbered `DGV-YYYY-NNNN`. They carry due dates, which is how "who has not paid" works (§4.12).
+- **Engagements are one-off.** Anything recurring is a renewal.
+- **Quick sale** is a single form for the common case: a digital invitation, paid on the spot (§4.2).
+- **Login** is a 6-digit email code instead of a magic link, because iOS PWAs do not share sessions with Safari. A passkey comes after (§9).
+- **USD rate** is entered manually and pre-filled with the last recorded rate.
+- **Design.** Dark navy is the main surface. White is used sparingly. Red and amber are allowed for status only (§7.1).
+- **Hosting.** Docker Compose behind the server's existing nginx. No Caddy, and no integration with the removed Digitiva Panel (§10).
+- **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
 
 ---
 
@@ -8,15 +26,20 @@
 
 **Name:** Digitiva OS (working title).
 
-**What it is.** One internal web app that runs Digitiva's day-to-day: who the clients are, what work was delivered to them, every asset the company runs (websites, systems, digital invitations, domains, subscriptions) and which server each one sits on, every renewal with what it costs and what the client is charged for it, and how the month's money is split between the three partners.
+**What it is.** One internal web app that runs Digitiva's day-to-day:
+- who the clients are, and what work was delivered to them
+- every asset the company runs (websites, systems, digital invitations, domains, subscriptions) and which server each one sits on
+- every renewal, with what it costs and what the client is charged
+- where the money physically is
+- how each month's money is split between the company and the three partners
 
 **Who uses it.** Three partners — Zeyad, Rawan, Hana. All three have the same role and the same permissions. No admin hierarchy. No client logins in v1.
 
-**Platform.** A responsive web app, installable on iPhone from Safari as a PWA (no App Store, no native build). Must feel like a normal mobile app once installed: full screen, own icon, no browser chrome.
+**Platform.** A responsive web app, installable on iPhone from Safari as a PWA (no App Store, no native build). Once installed it must feel like a normal mobile app: full screen, its own icon, no browser chrome.
 
-**Language and design.** Interface in Egyptian Arabic with English technical terms mixed in naturally (e.g. "Dashboard", "Renewal", "Invoice" can stay English where that is how the team says it). RTL throughout. Simple, obvious, and visually sharp — a small number of clear screens, not a dense admin panel.
+**Language and design.** Interface in Egyptian Arabic, with English technical terms mixed in naturally ("Dashboard", "Renewal", "Invoice" can stay English where that is how the team says it). RTL throughout. Simple, obvious, and visually sharp — a small number of clear screens, not a dense admin panel.
 
-**The first question the app must answer:** "معانا كام دلوقتي" — how much cash do we have right now. That is the home screen.
+**The first question the app must answer:** "معانا كام دلوقتي" — how much money we have right now, where it is, and how much of it is really free. That is the home screen.
 
 ---
 
@@ -24,39 +47,51 @@
 
 1. **Cash basis.** Money counts when it is actually received or paid. An issued invoice that has not been paid is not revenue.
 2. **Native currency.** Anything priced in USD is stored in USD and stays in USD. Conversion to EGP happens only for reporting, at the rate recorded on that transaction's date. Never re-convert history at today's rate.
-3. **History is immutable.** Partner percentages, treasury percentage and FX rates are effective-dated. Changing a value today closes the old record and opens a new one. No historical figure is ever rewritten.
-4. **No invented numbers.** Any suggestion based on history requires a minimum amount of real data. Below that threshold the system says there is not enough data.
-5. **Two dates on every record.** `occurred_on` is the real-world date, set by the user, and may be in the past. `created_at` is automatic. Every report, total and split uses `occurred_on`.
+3. **History is immutable.** Partner weights, treasury percentage and FX rates are effective-dated. A closed month is locked. No historical figure is ever rewritten. Corrections are new rows.
+4. **No invented numbers.** Any suggestion based on history needs a minimum amount of real data. Below that threshold the system says there is not enough data.
+5. **One business date per record.** Every money row has one real-world date, set by the user, which may be in the past: `received_at` for payments, `paid_at` for expenses, `occurred_on` for everything else. `created_at` is automatic. Every report, total and split uses the business date.
 6. **One database.** Everything — clients, assets, money, and later DIVO — reads and writes the same Postgres database. No second source of truth.
+7. **Every pound has a location.** Every incoming or outgoing amount names the wallet it went into or came out of, or names the partner who paid it personally.
+8. **A partner's money is never lost.** Anything a partner is owed, or owes, lives in their partner balance until it is settled.
+9. **Who did it.** Every money row records `created_by` (the logged-in partner).
 
 ---
 
 ## 3. Glossary
 
-- **Engagement** — one piece of work sold to a client: a website, a system, both, a digital invitation, or other.
-- **Asset** — a thing the company runs or owns on a client's behalf: website, system, domain, subscription. Has a server and an expiry.
+- **Engagement** — one piece of work sold to a client: a website, a system, both, a digital invitation, or other. Always one-off.
+- **Asset** — something the company runs or owns on a client's behalf: website, system, domain, subscription. Has a server and an expiry.
 - **Server** — a hosting machine, with a provider, IP and monthly cost.
-- **Renewal** — a recurring cost and/or charge with a due date: a domain, a hosting plan, a SaaS subscription, a maintenance agreement.
-- **Treasury** — a company cash reserve held back before profit is split. Used to pay for company purchases, and can be lent from and repaid.
-- **Distributable** — what is left for the partners after expenses and the treasury cut.
+- **Renewal** — a recurring cost and/or charge: a domain, a hosting plan, a SaaS subscription, a maintenance or license agreement.
+- **Renewal cycle** — one period of a renewal (e.g. "domain X, 2027"), with its due date, the cost paid, and the charge collected.
+- **Wallet** — a place money physically sits: an InstaPay account, a Vodafone Cash line, cash in hand, a USD card.
+- **Treasury** — the company reserve. It is an earmarked part of the money in the wallets, not a separate location. It is filled by the monthly cut, covers deficits and company purchases, and can lend to a partner.
+- **Partner balance** — a running account per partner. Positive means the company owes the partner; negative means the partner owes the company.
+- **Month close** — the end-of-month action that computes and locks the split.
+- **Net** — what the month earned after its costs.
+- **Distributable** — net after the treasury cut. Split between the partners.
 
 ---
 
 ## 4. Functional requirements
 
 ### 4.1 Clients
-- Create, edit, archive a client. Fields: name, company, phone, email, first work date, status, notes.
-- A client page shows everything tied to them: engagements, assets, servers used, payments, renewals, contracts.
+- Create, edit and archive a client. Fields: name, company, phone, email, first work date, status, notes.
+- A client page shows everything tied to them: engagements, assets, servers used, payments, renewals, invoices, contracts, and the outstanding balance.
 - A client may own their own domain or hosting and renew it themselves. That must still be recorded (see 4.5).
+- Search tolerates Arabic spelling variants (ا/أ/إ/آ, ة/ه, ى/ي, tashkeel removed) and mixed Arabic/English.
 
 ### 4.2 Engagements (the work)
-- Every piece of work is recorded against a client with: type (website | system | both | invitation | other), title, scope notes, price, currency, billing cycle (one-off | monthly | yearly), delivery date, status.
-- Scope notes capture what actually went into it — pages, features, integrations, anything extra that was done beyond the original deal.
+- Every piece of work is recorded against a client with: type (website | system | both | invitation | other), title, scope notes, size (small | medium | large), price, currency, delivery date, status.
+- Engagements are **one-off**. Any recurring charge (maintenance, license subscription, hosting) is a renewal linked to the engagement.
+- Scope notes capture what actually went into it — pages, features, integrations, and anything extra beyond the original deal.
 - One client can have many engagements over time; the history is the point.
+- **Balance** = price − Σ payments on the engagement. A deposit followed by "the rest" is simply two payments.
+- **Quick sale** is one short form for the most common case: a digital invitation paid now. It takes the client's name (existing or new), the title, the amount, the wallet and the date, and it creates the client (if new), the engagement and the payment in one step.
 
 ### 4.3 Servers
 - Record each server: name, provider, IP, region, monthly cost and its currency, notes.
-- A server page lists everything hosted on it.
+- A server page lists everything hosted on it, and compares the server's monthly cost with what its clients are charged for hosting.
 
 ### 4.4 Assets
 - Each asset records: client, the engagement it came from, kind (website | system | domain | subscription | other), name, URL, server, provider, status, notes.
@@ -66,166 +101,257 @@
 ### 4.5 Renewals
 This is the most important module after the money rules. A renewal has two independent sides:
 
-- **Cost side** — what Digitiva pays. `cost_amount` + `cost_currency`.
-- **Price side** — what the client is charged. `client_price` + `client_currency`.
+- **Cost side** — what Digitiva pays: `cost_amount` + `cost_currency`. It may be 0, e.g. the yearly license of Digitiva's own product, DigiSpace.
+- **Price side** — what the client is charged: `client_price` + `client_currency`.
 
 And one ownership flag:
 
-- **renewed_by = digitiva** — we pay the cost and charge the client. Margin = client_price − cost, computed in the same currency and shown in EGP at the renewal date.
-- **renewed_by = client** — the client owns and renews it themselves. No cost, no charge, no margin. Recorded only so the asset and its expiry are known.
+- **renewed_by = digitiva** — we pay the cost and charge the client.
+- **renewed_by = client** — the client owns it and renews it themselves. No cost, no charge. It is recorded only so that the asset and its expiry are known.
 
-Example: a site sold for 10,000 EGP. The domain costs $20/year and the client is charged $50/year. Cost = 20 USD, price = 50 USD, renewed_by = digitiva. Margin is $30/year and stays $30 whatever the dollar does.
+**Renewal cycles.** Each period of a renewal is its own row, so history is never overwritten. A cycle has a due date, a status (upcoming | due | paid_cost | collected | settled | skipped), the expense that paid its cost (if any), and the payment that collected its charge (if any). When a cycle is settled, the next cycle is created with the next due date.
 
-Renewal fields: name, vendor, client (nullable), asset (nullable), renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle (monthly | yearly), next_due_at, notes.
+**Margin is display-only.** For a cycle, margin = collected EGP − cost EGP, each side at its own date's rate. It appears on the renewal and in reports, but it is **not** added into profit: the collection is already revenue and the cost is already an expense.
 
-**Alert rule:** 30 days before `next_due_at`, create a notification and show the item in the "Due soon" list, on both sides — "renew this" for the cost and "collect this" for the charge. The 30-day window is configurable.
+Example: a site sold for 10,000 EGP. The domain costs $20/year and the client is charged $50/year. The cycle's cost is a $20 expense and its collection is a $50 payment. The margin shown is $30.
 
-### 4.6 Payments
-- A payment records: client, engagement and/or renewal, amount, currency, FX rate to EGP at that date, computed amount_egp, received date, method, note.
-- A payment against a renewal is what realises that renewal's margin.
+Renewal fields: name, vendor, client (nullable), asset (nullable), engagement (nullable), server (nullable, for hosting), renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle (monthly | yearly), notes.
+
+**Alert rule:** N days before a cycle's due date (default 30, configurable), the cycle appears in "Due soon" with two actions side by side — "renew this" for the cost and "collect this" for the charge — and a notification is created.
+
+### 4.6 Wallets and money in
+- **Wallets:** name, kind (instapay | vodafone_cash | bank | cash | card | other), currency, holder (a partner, or the company), active.
+- Every wallet starts from an **opening balance** on a chosen date, so the app can start from today's reality without re-entering all history.
+- **Payments:** client, engagement (nullable), renewal cycle (nullable), invoice (nullable), amount, currency, fx_rate, amount_egp, received_at, wallet, method note.
+- **Transfers** move money between wallets (e.g. from Rawan's InstaPay to the company Vodafone), with an optional fee.
 
 ### 4.7 Expenses
-- Category, vendor, amount, currency, FX rate, amount_egp, paid date, note.
-- Company expenses (servers, tools, subscriptions) live here; client-specific pass-through costs are recorded as renewal cost where they belong to a renewal.
+- An expense records: category, payee/vendor, amount, currency, fx_rate, amount_egp, paid_at, note, and:
+  - **paid_from**: a wallet, **or** a partner personally. A personal payment credits that partner's balance ("ليا").
+  - **charged_to**: `month` (default) — an operating cost that reduces this month's net. Or `treasury` — a company purchase paid from the reserve, which reduces the treasury and does not touch the month's net.
+  - optional link to a renewal cycle (its cost side) or a server.
+- Categories (configurable): servers, domains, subscriptions/tools, ads & promotion, salaries & freelancers, printing, equipment, other.
 
 ### 4.8 Treasury
-- A percentage of monthly revenue is held back into the treasury before profit is split. Starts at 10% and is changeable per month; stored effective-dated.
-- Treasury is a real balance, not a report line: it can be spent on a company purchase, lent out, and repaid. Movements are recorded as `treasury_moves`: deposit | withdrawal | loan_out | loan_in, with amount, currency, date, note.
-- The treasury balance is shown alongside cash on hand.
+- The treasury percentage is set per month. The default is 10%, it is changeable, and it may be 0. It is stored effective-dated, and the close screen lets you override it for that month.
+- The treasury balance is built from `treasury_moves`:
+  - `cut` (+) — from the month close
+  - `deficit_cover` (−)
+  - `purchase` (−) — an expense charged to the treasury
+  - `loan_out` (−) — to a partner
+  - `loan_repaid` (+)
+  - `adjustment` (±, needs a note)
+  - `opening` (+)
+- The treasury may go below zero only if a partner explicitly approves it at close. Otherwise the shortfall becomes a partner loan (§6.3).
 
-### 4.9 Partners and shares
+### 4.9 Partners and weights
 - Partners: name, phone, email, active_from, active_to.
-- Shares are effective-dated (`partner_shares`): percentage, effective_from, effective_to. The sum of active percentages must equal 100 and is validated on save.
-- A partner who joins mid-month receives the full month's share.
-- Changing a percentage closes the current row and opens a new one; nothing is edited in place.
+- Each partner has a **weight** in the partners' pool (`partner_weights`: weight, effective_from, effective_to). The seed is 1 : 1 : 1. With treasury at 10%, each partner receives 30% of net. With treasury at 0%, each receives 33.33%.
+- A partner who joins mid-month receives the full month's share. Weights for a month are resolved as of its last day.
+- Changing a weight closes the current row and opens a new one; nothing is edited in place.
 
-### 4.10 Reports
+### 4.10 Partner balance
+A ledger per partner (`partner_ledger`). Every entry carries a date, an amount in EGP, a kind and a note:
+
+| kind | sign | when |
+|---|---|---|
+| `share` | + | the month close assigns the partner's share |
+| `payout` | − | the partner actually takes money (from a wallet) |
+| `deposit` | + | the partner puts their own money into a wallet |
+| `paid_personally` | + | the partner paid a company expense from their own pocket |
+| `loan_to_company` | + | the partner covers a deficit the treasury could not |
+| `loan_to_company_repaid` | − | the company repays it (automatically at the next positive close, before the treasury cut) |
+| `treasury_loan` | − | the partner borrows from the treasury |
+| `treasury_loan_deducted` | + | at close, deducted from the partner's share and returned to the treasury |
+| `adjustment` | ± | needs a note |
+
+A share that is not withdrawn simply stays as a positive balance. It is owed to the partner, and the company may still spend the cash — the home screen shows how much is owed.
+
+### 4.11 Reports
 One screen with a period picker: this month / this year / all time / custom range. For the chosen period it shows:
 
 - Revenue (payments received)
-- Renewal margin (price − cost on renewals settled in the period)
-- Expenses
+- Expenses (charged to the month) and treasury purchases, separately
+- Net
 - Treasury cut
-- Net profit (distributable)
-- Per-partner share
-- Per-client totals
-- **USD exposure**: total USD the company is committed to pay over the next 12 months.
+- Distributable and per-partner share
+- Renewal margin (informational)
+- Per-client totals and outstanding balances
+- **USD exposure:** the total USD the company is committed to pay over the next 12 months (renewal cycle costs and USD server costs).
 
-### 4.11 Price intelligence
-When a new engagement is entered, the system compares it against history on type plus rough scope and, if there are **at least 3 comparable records**, shows: median price, range, the most recent comparable price, and the typical renewal for that type. Below 3 records it shows "not enough data" and suggests nothing. It never interpolates a number from thin data.
-
-### 4.12 Contracts, invoices and receipts
-- **Contracts** have their own section: a library of templates, the ability to generate a contract for a client from a template, store the generated PDF, and upload the signed copy. Status: draft | sent | signed.
-- **Invoices and receipts** are generated per client and per engagement, as PDF, with the company details, client details, line items, currency and date.
+### 4.12 Invoices, receipts and contracts
+- **Invoices:** number (`DGV-YYYY-NNNN`, the counter restarts each year and is never reused), client, engagement and/or renewal cycle, lines, currency, issued_at, due_at, status (draft | issued | paid | void). "Paid" means the payments linked to the invoice cover its total.
+- **Receipts** are generated per payment.
+- **Contracts** have their own section: a library of templates, the ability to generate a contract for a client from a template, store the generated PDF, and upload the signed copy. Status: draft | sent | signed. The first template is the existing DigiSpace license contract, with its blanks turned into fields.
+- PDFs are rendered from HTML by headless Chromium, using the Cairo and Poppins fonts. This is needed for correct Arabic shaping.
 - Nothing is sent automatically; the user downloads and sends it.
 
-### 4.13 DIVO
-- A dedicated full-screen page in the app: a chat with DIVO, reading the same database through a tool layer.
-- v1 scope is question answering and a few safe actions: "how much do we have", "which renewals are due", "how much did we make this month", "who has not paid", "show me everything on server X", "suggest a price for a website like this one".
-- DIVO must answer from the database, never from assumption. If it does not know, it says so.
-- The character assets exist separately; v1 needs only the page and the tool layer, with DIVO's name and avatar in the header.
+### 4.13 Price intelligence
+When a new engagement is entered, the system compares it with past engagements of the same type and size. If there are **at least 3 comparable records**, it shows the median price, the range, the most recent comparable price, and the typical renewal for that type. Below 3 records it shows "not enough data" and suggests nothing. It never interpolates a number from thin data.
 
-### 4.14 Notifications
-- In-app notification list plus Web Push (requires the PWA to be installed; iOS 16.4+).
-- Generated by: renewal due within 30 days, renewal overdue, payment overdue, and the daily morning check (see 8).
+### 4.14 DIVO
+- A dedicated full-screen page in the app: a chat with DIVO, which reads the same database through a tool layer.
+- v1 is **read-only**: question answering only. Example questions: "how much do we have", "which renewals are due", "how much did we make this month", "who has not paid", "show me everything on server X", "suggest a price for a website like this one".
+- DIVO must answer from the database, never from assumption. If it does not know, it says so.
+- The character assets exist separately. v1 needs only the page and the tool layer, with DIVO's name and avatar in the header. The avatar is a compressed WebP, not the raw renders.
+
+### 4.15 Notifications
+- An in-app notification list, plus Web Push (requires the PWA to be installed; iOS 16.4+).
+- Generated by the daily check (§8).
 
 ---
 
 ## 5. Data model (Postgres, via Prisma)
 
-Every table has `id` (uuid), `created_at` (timestamptz, default now), `updated_at`. Every user-facing record also has `occurred_on` (date, user-set, defaults to today).
+Every table has `id` (uuid), `created_at` (timestamptz, default now) and `updated_at`. Every money row also has `created_by` → partners. Money amounts are `numeric(14,2)` and FX rates are `numeric(12,4)`.
 
-**partners** — name, phone, email, active_from (date), active_to (date, nullable)
+**partners** — name, phone, email (unique, login), active_from, active_to
+**partner_weights** — partner_id, weight (numeric 6,2), effective_from, effective_to. No overlapping ranges per partner.
+**partner_ledger** — partner_id, kind, amount_egp, occurred_on, month_close_id (nullable), expense_id (nullable), note
 
-**partner_shares** — partner_id → partners, pct (numeric 5,2), effective_from (date), effective_to (date, nullable). Constraint: no overlapping ranges per partner; app validates that active percentages sum to 100.
+**clients** — name, company, phone, email, first_work_at, status (active | paused | archived), notes, search_text (normalized)
+**engagements** — client_id, type, title, scope_notes, size (small | medium | large, nullable), price, currency, delivered_at, status (lead | in_progress | delivered | cancelled)
+**servers** — name, provider, ip, region, monthly_cost, cost_currency, notes
+**assets** — client_id, engagement_id?, kind, name, url, server_id?, provider, status (active | suspended | expired), notes
+**renewals** — name, vendor, client_id?, asset_id?, engagement_id?, server_id?, renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle, active, notes
+**renewal_cycles** — renewal_id, period_start, due_at, status, expense_id?, payment_id?, notified_at?
 
-**clients** — name, company, phone, email, first_work_at (date), status (active | paused | archived), notes
+**wallets** — name, kind, currency, holder_partner_id?, active, opening_balance, opening_on
+**payments** — client_id, engagement_id?, renewal_cycle_id?, invoice_id?, wallet_id, amount, currency, fx_rate, amount_egp, received_at, method_note, note
+**expenses** — category, payee, amount, currency, fx_rate, amount_egp, paid_at, paid_from_wallet_id?, paid_by_partner_id?, charged_to (month | treasury), renewal_cycle_id?, server_id?, note. Exactly one of paid_from_wallet_id or paid_by_partner_id is set.
+**transfers** — from_wallet_id, to_wallet_id, amount, currency, fx_rate, amount_egp, fee, occurred_on, note
+**payouts** — partner_id, wallet_id, direction (out = partner takes money | in = partner puts money in), amount, currency, fx_rate, amount_egp, occurred_on, note. Each row also writes a ledger row: `payout` (−) or `deposit` (+).
 
-**engagements** — client_id, type (website | system | both | invitation | other), title, scope_notes, price (numeric), currency (EGP | USD), billing_cycle (one_off | monthly | yearly), delivered_at (date), status (lead | in_progress | delivered | cancelled)
+**treasury_moves** — kind, amount_egp, occurred_on, partner_id?, month_close_id?, expense_id?, note
+**treasury_pct** — pct (numeric 5,2), effective_from
+**month_closes** — month (date, first day, unique), revenue_egp, expenses_egp, net_egp, treasury_pct, treasury_cut_egp, deficit_egp, distributable_egp, closed_at, closed_by, reopened_at?, reopen_reason?, snapshot (jsonb with every input and output)
 
-**servers** — name, provider, ip, region, monthly_cost (numeric), cost_currency, notes
+**fx_rates** — date (unique), usd_egp (numeric 12,4)
 
-**assets** — client_id, engagement_id (nullable), kind (website | system | domain | subscription | other), name, url, server_id (nullable), provider, status (active | suspended | expired), notes
+**invoices** — number (unique), year, seq, client_id, engagement_id?, renewal_cycle_id?, currency, issued_at, due_at, status, total, note
+**invoice_lines** — invoice_id, description, qty, unit_price, total
+**contracts** — client_id, engagement_id?, template_id?, status (draft | sent | signed), file_url, signed_file_url, signed_at
+**contract_templates** — name, body (HTML with fields)
 
-**renewals** — name, vendor, client_id (nullable), asset_id (nullable), renewed_by (digitiva | client), cost_amount (numeric), cost_currency, client_price (numeric), client_currency, cycle (monthly | yearly), next_due_at (date), notes
+**notifications** — kind, entity_type, entity_id, cycle_key, due_at, created_at, read_at. Unique on (kind, entity_id, cycle_key), so there are no duplicates.
+**push_subscriptions** — partner_id, endpoint, keys, created_at
+**auth_codes** — email, code_hash, expires_at, attempts, used_at
+**sessions** — partner_id, token_hash, user_agent, expires_at, last_seen_at
+**passkeys** — partner_id, credential_id, public_key, counter, transports, device_name
+**audit_log** — partner_id, action, entity_type, entity_id, before (jsonb), after (jsonb), at
+**settings** — key (unique), value (jsonb). Keys: base_currency, business (name, address, phone, email, site), renewal_alert_days, invoice_prefix, overdue_grace_days.
 
-**payments** — client_id, engagement_id (nullable), renewal_id (nullable), amount, currency, fx_rate (numeric), amount_egp (numeric), received_at (date), method, note
-
-**expenses** — category, vendor, amount, currency, fx_rate, amount_egp, paid_at (date), note
-
-**treasury_moves** — kind (deposit | withdrawal | loan_out | loan_in), amount, currency, date, note
-
-**treasury_pct** — pct (numeric 5,2), effective_from (date)
-
-**fx_rates** — date (unique), usd_egp (numeric)
-
-**contracts** — client_id, engagement_id (nullable), template_id (nullable), status (draft | sent | signed), file_url, signed_at (date)
-
-**contract_templates** — name, body (text)
-
-**notifications** — kind, entity_type, entity_id, due_at, sent_at, read_at
-
-**settings** — key (unique), value (jsonb). Keys include base_currency, business_name, renewal_alert_days, default_treasury_pct.
-
-**Indexes:** payments(received_at), expenses(paid_at), renewals(next_due_at), assets(server_id), assets(client_id), partner_shares(effective_from).
+**Indexes:** payments(received_at), expenses(paid_at), renewal_cycles(due_at), assets(server_id), assets(client_id), partner_weights(effective_from), partner_ledger(partner_id, occurred_on), treasury_moves(occurred_on).
 
 ---
 
 ## 6. Business rules (exact)
 
 ### 6.1 Currency
-Every money row stores `amount`, `currency`, `fx_rate` (EGP per 1 USD at that date) and `amount_egp = amount × fx_rate` (or `amount` when currency is EGP). `amount_egp` is stored, not computed on read. Reports sum `amount_egp`.
+- Every money row stores `amount`, `currency`, `fx_rate` (EGP per 1 USD on that date, or 1 for EGP) and `amount_egp`.
+- `amount_egp` is stored, not computed on read. Reports sum `amount_egp`.
+- For USD rows the rate is pre-filled with the most recent `fx_rates` entry on or before the row's date, and the user can override it.
+- Entering a rate for a date that has none saves it to `fx_rates`.
 
-### 6.2 Monthly calculation
-For a month M:
+### 6.2 Month close
+Run on the last day of month M, or any time after. All amounts are in EGP and computed in piasters.
 
-1. revenue = Σ payments.amount_egp where received_at ∈ M
-2. renewal_margin = Σ (client_price − cost) on renewals settled in M, converted at the renewal date's rate
-3. expenses = Σ expenses.amount_egp where paid_at ∈ M
-4. treasury_cut = revenue × treasury_pct(M)
-5. distributable = revenue + renewal_margin − expenses − treasury_cut
-6. partner_share_i = distributable × share_pct_i(M)
+1. `revenue` = Σ payments.amount_egp where received_at ∈ M
+2. `expenses` = Σ expenses.amount_egp where paid_at ∈ M and charged_to = month
+3. `net` = revenue − expenses
+4. **Repay partner loans first.** If net > 0 and any `loan_to_company` is outstanding, repay it from net, oldest first. `net` is reduced by what was repaid.
+5. If net ≥ 0:
+   - `treasury_cut` = round(net × treasury_pct(M)). treasury_pct is the effective value; the close screen may override it for M, including to 0.
+   - `distributable` = net − treasury_cut
+   - partner_share_i = distributable × weight_i / Σ weights, rounded down to the piaster. Leftover piasters go to the treasury.
+   - **Deduct treasury loans.** For each partner with an outstanding treasury loan, deduct min(share, outstanding) from their share and return it to the treasury.
+   - Write the ledger rows: `share`, plus `treasury_loan_deducted` where it applies.
+6. If net < 0, the deficit is covered per §6.3.
+7. Before confirming, the close screen shows the upcoming cycle costs and server costs for the next 30 days, so the partners can choose to take less. Taking less is simply not withdrawing — the share stays in the partner balance.
+8. Confirming writes `month_closes` with a full snapshot, the treasury moves and the ledger rows, and **locks M**. Locked means no payment or expense dated in M can be created, edited or deleted.
+9. **Reopen** needs a reason and reverses that close's rows (as new reversing rows). Rows from a later close stay untouched unless it is reopened too.
 
-### 6.3 Cash on hand
-cash_on_hand = Σ payments − Σ expenses − Σ treasury loan_out + Σ treasury loan_in, shown per currency and totalled in EGP at today's rate. Treasury balance is shown separately.
+### 6.3 Deficits and loans
+- **Deficit (net < 0).** The treasury covers it (`deficit_cover`) up to its balance. Whatever remains, the close screen requires one or more partners to cover as `loan_to_company`. The close cannot be confirmed until the deficit is fully covered.
+- **Treasury loan to a partner.** This is a `loan_out` treasury move plus a `treasury_loan` ledger row. It is deducted automatically at every following close until fully repaid (§6.2 step 5).
 
-### 6.4 Effective dating
-`treasury_pct` and `partner_shares` are resolved for a date by finding the row where `effective_from <= date` and (`effective_to` is null or `effective_to > date`). Changing a value: set `effective_to` on the current row to the day before the change, insert the new row with `effective_from` = the change date.
+### 6.4 Cash on hand (home screen)
+- **Wallet balance** = opening + payments in + transfers in + partner deposits in − transfers out − fees − expenses out − payouts out.
+- **Total cash** = Σ wallet balances. Shown per currency, and as a total in EGP at the latest rate.
+- Total cash is then broken down into:
+  - **Treasury** = Σ treasury_moves
+  - **Owed to partners** = Σ positive partner balances
+  - **Free** = total − treasury − owed to partners. This may be negative; if it is, it is shown in red.
 
-### 6.5 Validation
-- Active partner percentages must total exactly 100.
-- A payment in USD must have an fx_rate; the app pre-fills today's rate and lets the user override it.
+### 6.5 Effective dating
+`treasury_pct` and `partner_weights` are resolved for a date by finding the row where `effective_from <= date` and (`effective_to` is null or `effective_to > date`). To change a value, set `effective_to` on the current row to the day of the change and insert the new row with `effective_from` = the change date.
+
+### 6.6 Validation
+Validation is shared between client and server through one schema per form.
+
+- A USD row must have an fx_rate > 0.
 - A renewal with renewed_by = client must have zero cost and zero client_price.
-- `occurred_on` may not be in the future for payments and expenses.
+- Business dates may not be in the future for payments, expenses, transfers and payouts.
+- Nothing can be dated inside a closed month.
+- An expense has exactly one source: a wallet or a partner.
+- A payout may not exceed the source wallet's balance.
 
 ---
 
 ## 7. Screens
 
-**Navigation:** four bottom tabs — الرئيسية (Home), العملاء (Clients), الفلوس (Money), ديڤو (DIVO).
+**Navigation:** four bottom tabs, each with an icon and a text label — الرئيسية (Home), العملاء (Clients), الفلوس (Money), ديڤو (DIVO).
 
 **Home**
-- Cash on hand: EGP and USD balances, with the total in EGP at today's rate.
-- Treasury balance.
-- Due soon: renewals within 30 days, with cost and charge side by side.
-- This month at a glance: revenue, expenses, net profit.
-- Quick actions: add client, add payment, add renewal.
+- "معانا كام": the total cash, then the breakdown — treasury / owed to partners / free — and the balance of each wallet.
+- Due soon: renewal cycles within the alert window, with cost and charge side by side.
+- This month at a glance: revenue, expenses, net, and the "close the month" action when M has ended.
+- Quick actions: quick sale (primary), add expense, add renewal.
 
 **Clients**
-- Searchable list: name, company, status, total billed.
-- Client detail: header (contact, since date), then tabs for engagements, assets, servers, payments, renewals, contracts.
+- A searchable list showing name, company, status and outstanding balance, with recently viewed clients on top.
+- Client detail: a header (contact, since date, balance), then tabs for engagements, assets, payments, renewals, invoices and contracts.
 
 **Money**
 - Period picker at the top.
-- Summary cards, then: payments list, expenses list, treasury movements, partner shares.
-- "Add payment" and "Add expense" always one tap away.
+- Summary cards, then: payments, expenses, transfers, treasury, partner balances, month closes.
+- "Add payment" and "Add expense" are always one tap away, in a sticky bar.
 
 **DIVO**
-- Full-screen chat. Suggested questions as chips on first open.
+- Full-screen chat. Suggested questions appear as chips on first open.
 
-**Settings** (inside Home, not a fifth tab): partners and shares, treasury percentage, currencies and FX, servers, contract templates, business details.
+**Settings** (inside Home, not a fifth tab): partners and weights, treasury %, wallets, currencies and FX, servers, expense categories, contract templates, business details, passkeys on this device.
 
-**Every create/edit form** includes an "occurred on" date field, defaulting to today, editable to any past date.
+**Every create/edit form** has its business-date field. It defaults to today and can be set to any past date outside a closed month.
+
+### 7.1 Visual system
+- **Dark-first.** The main surface is Digitiva Navy `#0D1426`, and raised surfaces are slightly lighter navy. Paper `#FBFBFB` and white are reserved for primary text, the active state and documents (PDFs are light).
+- **Text colours on navy:**
+  - Primary text is Paper.
+  - Links and blue accents use the support tint `#11A2EB` (≈6.4:1 on navy). Digitiva Blue `#156FAC` (≈3.4:1) is for large elements and fills only.
+  - Green `#1BA556` (≈5.7:1) is for positive values and primary actions.
+- **Status only:** red for overdue, deficits and negative values, and amber for due soon. These are the only colours added to the brand palette.
+- **Fonts:** Cairo for Arabic, Poppins for Latin and numbers. Bold headings, Regular body.
+- **Brand graphics:** one graphic element per screen at most (the dot grid or the node network), kept subtle.
+- **Contrast:** every state (default, hover, focus, disabled, error) meets WCAG AA.
+
+### 7.2 Interaction rules (from the house UX laws)
+- **Speed.** Feedback in under 400 ms: optimistic updates, with a pulse on the changed element instead of a toast.
+- **Undo, don't confirm.** Deleting or archiving shows an undo bar for a few seconds. Money rows are soft-deleted and kept in the audit log.
+- **One primary action per screen**, in a large thumb-reachable target (Fitts).
+- **Few choices** per screen (Hick).
+- **Forms:**
+  - Optional fields are marked, so required is the default.
+  - Format hints are shown up front.
+  - Fields are validated inline as the user types.
+  - Button labels are descriptive ("سجّل الدفعة", not "Submit").
+  - Smart defaults: today's date, the last wallet used, the last USD rate.
+- **Edit views** highlight only the changed fields.
+- **Tables** reflow into cards on phones.
+- **Focus** rings are always visible.
+- **Icons** always come with a text label.
+- **Motion:** a tapped list item expands in place where it fits; icons crossfade; the screen dims behind a focused sheet. Nothing breaks native iOS overscroll.
+- **Loading:** text renders first, images load after.
 
 ---
 
@@ -233,22 +359,32 @@ cash_on_hand = Σ payments − Σ expenses − Σ treasury loan_out + Σ treasur
 
 A daily job at 09:00 Africa/Cairo:
 
-1. Renewals due within 30 days → notification, both cost and charge sides.
-2. Renewals overdue → notification.
-3. Clients with a payment overdue by more than 14 days → notification.
-4. Servers whose monthly cost exceeds the total monthly charge of the clients hosted on them → notification.
-5. Clients with no engagement or payment in 90 days → notification.
+1. Renewal cycles due within the alert window → a notification, with both the cost and the charge side.
+2. Renewal cycles overdue → a notification.
+3. Invoices unpaid past due_at + grace days (default 14) → a notification.
+4. Servers whose monthly cost exceeds what their hosted clients are charged per month → a notification.
+5. Clients with no engagement or payment in 90 days → a notification.
+6. The previous month is not closed by the 3rd of the month → a notification.
 
-Each notification is created once per item per cycle; no duplicates.
+Each notification is created once per item per cycle (unique key), so there are no duplicates.
 
 ---
 
 ## 9. Auth and security
 
-- Magic link by email as the base login. Three permitted emails, seeded.
-- Passkey (WebAuthn) offered after the first successful login, per device, enabling Face ID on iOS. Requires the PWA to be installed and iOS 16+.
-- All routes behind auth. No public pages.
-- Nightly `pg_dump` to object storage, 30-day retention.
+- **Login** is a 6-digit code sent by email, entered inside the app.
+  - Codes are hashed, expire after 10 minutes, and allow 5 attempts.
+  - Requesting a code is rate-limited per email and per IP.
+  - Only the three seeded partner emails can log in. Any other email gets the same neutral response.
+- **Passkey (WebAuthn)** is offered after the first successful login, per device, which enables Face ID on iOS. Requires HTTPS on the real domain and iOS 16+.
+- **Sessions** use an httpOnly, secure, SameSite=Lax cookie. The token is stored only as a hash, the session lasts 90 days with sliding renewal, and sessions can be revoked from Settings.
+- All routes are behind auth. There are no public pages. `robots.txt` disallows everything, every response carries `X-Robots-Tag: noindex`, and there is no analytics.
+- **Secrets** live only in `.env` on the server. Never in the repo or the client bundle.
+- **Backups:**
+  - A nightly `pg_dump` goes to off-server storage with 30-day retention.
+  - Secrets (`.env`) are backed up separately from the database dump.
+  - A restore is tested once before real data goes in.
+- The audit log records every create, update and delete on money rows.
 
 ---
 
@@ -256,77 +392,98 @@ Each notification is created once per item per cycle; no duplicates.
 
 - Next.js (App Router) + TypeScript
 - Prisma ORM + Postgres 16
-- Tailwind CSS + shadcn/ui, RTL configured
-- Arabic font: IBM Plex Sans Arabic or Cairo
-- Auth: magic link (e.g. Auth.js email provider) + WebAuthn
-- PWA: `manifest.json` with `display: standalone`, icons, service worker, offline shell
-- Hosting: existing VPS, Docker Compose (app, postgres, caddy for TLS), nightly backup cron
-- No external AI dependency in v1 beyond the DIVO page's model calls
+- Tailwind CSS, RTL by default; shadcn/ui-style components where useful
+- Fonts: Cairo (Arabic) + Poppins (Latin), self-hosted
+- Zod schemas shared between client and server
+- Email: SMTP (nodemailer) for login codes
+- PDFs: HTML → PDF via headless Chromium (Playwright)
+- PWA: `manifest.webmanifest` with `display: standalone`, the full icon set (including the Apple touch icon), a service worker for the offline shell, and Web Push via VAPID
+- **Hosting:** Docker Compose (app + postgres) on the existing VPS, behind the server's existing nginx as a new server block with a Let's Encrypt certificate. It is isolated from every other site on that server. Nothing is installed on the host beyond Docker if it is missing. The server is inspected read-only before deployment.
+- No external AI dependency in v1 beyond the DIVO page's model calls.
 
 ---
 
-## 11. Project structure (suggested)
+## 11. Project structure
 
 ```
-/app
+/src/app
   /(auth)/login
   /(app)/page.tsx            → Home
-  /(app)/clients
-  /(app)/clients/[id]
+  /(app)/clients, /clients/[id]
   /(app)/money
   /(app)/divo
   /(app)/settings
   /api/...
+/src/lib/money.ts            → currency, fx, month close
+/src/lib/effective.ts        → effective-dated lookups
+/src/lib/auth.ts             → codes, sessions, passkeys
+/src/components
 /prisma/schema.prisma
-/lib/money.ts               → currency, fx, monthly calc
-/lib/effective.ts           → effective-dated lookups
-/components
-/public/manifest.json
+/public/manifest.webmanifest, /public/icons
+/deploy                      → docker-compose, nginx block, backup script
 ```
 
 ---
 
 ## 12. Build phases and acceptance criteria
 
-**Phase 0 — skeleton (1 day)**
-- Repo, Prisma schema, migrations, auth, PWA manifest and icons.
-- Empty Home screen with the four tabs.
-- **Done when:** the app is installed on the iPhone from Safari, opens full screen, and login works by magic link.
+**Phase 0 — skeleton**
+- Private repo, Next.js, Prisma schema with initial migration, the brand theme (navy, Cairo/Poppins, RTL), PWA manifest and icons, email-code login, and the app shell with the four tabs.
+- Then deployment: Docker Compose, nginx, HTTPS on the subdomain, backups, and passkeys.
+- **Done when:** the app is installed on the iPhone from Safari, opens full screen, login works by email code, and then by Face ID.
 
-**Phase 1 — the core (week 1)**
-- Clients, engagements, servers, assets, renewals with cost/price/ownership, due soon, backdating on every form.
+**Phase 1 — the core**
+- Clients, engagements, quick sale, servers, assets, renewals with cycles, due soon, search, and backdating on every form.
 - **Done when:** every real client and every asset Digitiva runs can be entered, and each renewal shows its next due date and what it costs and charges.
 
 **Phase 2 — money**
-- Payments, expenses, treasury moves, partner shares, monthly calculation, reports with period picker, FX.
-- **Done when:** a full past month can be entered with real numbers and the split matches a manual calculation to the pound.
+- Wallets with opening balances, payments, expenses, transfers, payouts, FX, treasury, partner weights and balance, month close with locking, and reports.
+- Import of the 2026 data workbook. The open questions inside that workbook are answered before import.
+- **Done when:** a full past month can be entered with real numbers, and the close matches a manual calculation to the piaster.
 
-**Phase 3 — intelligence**
-- DIVO page with the tool layer, price suggestions from history.
+**Phase 3 — alerts and documents**
+- The daily job, Web Push, invoices and receipts as PDF, and contracts from templates (DigiSpace first).
+- **Done when:** a renewal notification arrives on the phone 30 days out, and a contract can be generated, signed and stored against a client.
+
+**Phase 4 — intelligence**
+- The DIVO page with its read-only tool layer, and price suggestions from history.
 - **Done when:** "معانا كام" and "إيه اللي بيتجدد الشهر الجاي" are answered correctly from live data, and a new engagement shows a price range only when 3 comparables exist.
-
-**Phase 4 — documents and alerts**
-- Contracts with templates and PDF, invoices and receipts as PDF, Web Push notifications.
-- **Done when:** a contract can be generated, signed and stored against a client, and a renewal notification arrives on the phone 30 days out.
 
 ---
 
 ## 13. Out of scope for v1
 
-Client portal and client logins · online payments · native apps · inventory · multi-branch · payroll · accounting-system integration · automatic bank import.
+Client portal and client logins · online payments · native apps · inventory · multi-branch · payroll (salaries are recorded as expenses only) · accounting-system integration · automatic bank import · integration with the removed Digitiva Panel.
 
 ---
 
 ## 14. Seed data required
 
-- Three partners with an initial 30/30/30 split and treasury at 10%.
-- Business details from the brand guidelines.
-- Nothing else. Real clients, assets and money are entered by the user from phase 1 onward.
+- Partners: Zeyad, Rawan, Hana, weights 1 : 1 : 1, treasury at 10%. Their login emails come from the environment, not the repo.
+- Business details (from the contract and the brand guidelines):
+  - Name: ديچيتيفا للحلول البرمجية (Digitiva)
+  - Address: طلخا – الدقهلية
+  - WhatsApp: 01042430040
+  - Email: digitivaa@gmail.com
+  - Site: digitivaa.com
+- Expense categories (§4.7).
+- Nothing else. Real wallets, clients, assets and money are entered by the user, or imported in phase 2.
 
 ---
 
-## 15. Open questions (answer before phase 2)
+## 15. Open questions
 
-1. USD rate: entered manually by the user, or fetched daily from an API?
-2. Is there an existing contract the first template should be built from?
-3. Which invoice numbering format should be used?
+1. ~~USD rate~~ → entered manually, pre-filled with the last rate.
+2. ~~First contract template~~ → the DigiSpace license contract.
+3. ~~Invoice numbering~~ → `DGV-YYYY-NNNN`.
+4. The subdomain, and the SMTP sender for login codes. Needed before deployment.
+5. The wallet list and each wallet's opening balance. Needed in phase 2.
+6. The questions in the 2026 data workbook. Needed before import.
+
+---
+
+## 16. Website checklist — what applies to this system
+
+| Applies | Adapted | Dropped (public-website concerns) |
+|---|---|---|
+| Secrets in env · HTTPS only · favicon & PWA icons · alt text · compressed images (DIVO renders → WebP) · load speed · WCAG AA contrast · mobile-first layout · custom 404 · client + server validation · rate limiting on login | robots.txt disallows all + noindex · broken-link check covers in-app links only · "one CTA above the fold" becomes one primary action per screen | Privacy policy · terms · cookie banner · SEO meta · Open Graph/Twitter cards · sitemap · Google Analytics |
