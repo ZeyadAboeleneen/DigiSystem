@@ -676,7 +676,7 @@ export const ar: Dict = {
     edit: "تعديل القالب",
     empty: "مفيش قوالب لسه",
     fields: { name: "الاسم", body: "النص (HTML)", active: "الحالة" },
-    bodyHint: "اكتب الفراغ كده {{key}} أو {{key|الاسم}}. فيه مفاتيح بتتملي لوحدها: client_name, client_company, client_phone, date, business_name, business_address, job_title, job_price.",
+    bodyHint: "اكتب الفراغ كده {{key}} أو {{key|الاسم}}. حط ? لو ينفع يفضل فاضي: {{key?|الاسم}}. فيه مفاتيح بتتملي لوحدها: client_name, client_company, client_phone, date, business_name, business_address, job_title, job_price.",
     active: "مستخدم",
     inactive: "مش مستخدم",
     blanks: "الفراغات اللي فيه",

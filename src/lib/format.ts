@@ -37,9 +37,19 @@ export function formatDate(date: Date | string, lang: Lang) {
   }).format(typeof date === "string" ? new Date(date) : date);
 }
 
+/** The Cairo day of a moment (createdAt, closedAt…). Use formatDate for business dates. */
+export function formatMoment(at: Date, lang: Lang) {
+  return formatDate(cairoDay(at), lang);
+}
+
+/** The Cairo day a moment falls on, as YYYY-MM-DD. */
+function cairoDay(at: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(at);
+}
+
 /** Today's date in Cairo as YYYY-MM-DD (the business day, not the server's). */
 export function todayCairo() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+  return cairoDay(new Date());
 }
 
 /** YYYY-MM-DD → Date at UTC midnight, matching Postgres DATE. */

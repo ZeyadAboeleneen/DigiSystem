@@ -4,7 +4,7 @@ import { AddPasskey, RemovePasskey } from "@/components/passkey-buttons";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { fmt, formatDate } from "@/lib/format";
+import { fmt, formatMoment } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,7 +35,7 @@ export default async function PasskeysPage() {
                     <KeyRound size={18} aria-hidden className="text-blue-tint" />
                     <span>
                       <span className="block font-semibold">{k.deviceName ?? p.unknownDevice}</span>
-                      <span className="block text-xs text-muted">{fmt(p.addedOn, { date: formatDate(k.createdAt, lang) })}</span>
+                      <span className="block text-xs text-muted">{fmt(p.addedOn, { date: formatMoment(k.createdAt, lang) })}</span>
                     </span>
                   </span>
                   <RemovePasskey id={k.id} label={p.remove} confirmText={p.removeConfirm} />

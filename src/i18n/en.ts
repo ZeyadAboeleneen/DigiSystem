@@ -676,7 +676,7 @@ export const en = {
     edit: "Edit template",
     empty: "No templates yet",
     fields: { name: "Name", body: "Text (HTML)", active: "Status" },
-    bodyHint: "Write blanks as {{key}} or {{key|Label}}. Known keys fill themselves: client_name, client_company, client_phone, date, business_name, business_address, job_title, job_price.",
+    bodyHint: "Write blanks as {{key}} or {{key|Label}}. Add ? when it may stay empty: {{key?|Label}}. Known keys fill themselves: client_name, client_company, client_phone, date, business_name, business_address, job_title, job_price.",
     active: "In use",
     inactive: "Not in use",
     blanks: "Blanks in it",

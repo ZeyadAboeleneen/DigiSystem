@@ -4,7 +4,7 @@ import { Lock } from "lucide-react";
 import { Amount } from "@/components/money";
 import { Badge, Card, Notice, PageHeader, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
-import { fmt, formatDate, formatMonth, formatMoney } from "@/lib/format";
+import { fmt, formatDate, formatMoment, formatMonth, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 import { currentMonth, isMonthKey, planClose } from "@/lib/money";
 import { closeMonth, reopenMonth } from "@/lib/money-actions";
@@ -63,7 +63,7 @@ export default async function ClosePage({
                 {t.money.closed}
               </Badge>
               {closer && plan.existing && (
-                <span className="text-xs text-muted">{fmt(ct.closedBy, { name: closer.name, date: formatDate(plan.existing.closedAt, lang) })}</span>
+                <span className="text-xs text-muted">{fmt(ct.closedBy, { name: closer.name, date: formatMoment(plan.existing.closedAt, lang) })}</span>
               )}
             </div>
           )}

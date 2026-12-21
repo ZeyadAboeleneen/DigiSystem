@@ -5,7 +5,7 @@ import { Card, Empty, Notice, PageHeader, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
 import { lastDailyRun } from "@/lib/daily-job";
 import { db } from "@/lib/db";
-import { fmt, formatDate } from "@/lib/format";
+import { fmt, formatDate, formatMoment } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 import { markAllRead, openNotification, runCheckNow } from "@/lib/notify-actions";
 import { notificationText } from "@/lib/notify-text";
@@ -79,7 +79,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                             </span>
                           )}
                           <span className="mt-1 block text-xs text-muted">
-                            {formatDate(x.createdAt, lang)}
+                            {formatMoment(x.createdAt, lang)}
                             {!x.readAt && <span className="sr-only"> · {n.unread}</span>}
                           </span>
                         </span>

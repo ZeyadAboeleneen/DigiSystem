@@ -26,7 +26,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 
 ### Next steps, in order
 
-1. **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text. While there, note that every blank is required, including "additional terms"; put "لا يوجد" when there are none.
+1. **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text. A blank is required unless it has a `?` after its key: `{{extra_terms?|شروط إضافية}}`.
 2. **Try DIVO with a real key:** put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
 3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
 4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
@@ -104,6 +104,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Rawan (with Claude) · Contract blanks can be optional (`{{key?|Label}}`); "additional terms" in the starter DigiSpace template now is. A database seeded before today keeps its old template text: add the `?` in Settings → Contract templates. Fixed: month close, alerts and passkeys showed the previous day for anything done just after midnight in Cairo (use `formatMoment` for timestamps, `formatDate` for business dates); the Treasury page now looks up its % by the Cairo day. Tested on a throwaway database, including that the Shares screen refuses a closed month.
 
 - 2026-12-21 · Rawan (with Claude) · Deployment files in `deploy/` + `.dockerignore` (nothing deployed). Ran the production build (`next build` standalone, `NODE_ENV=production`) on a throwaway database with a local mail catcher: sign-in by emailed code, all main screens, invoice PDF. Fixed two production-only bugs found that way: PDFs silently came back as web pages (playwright-core files missing from the standalone bundle; now included in `next.config.ts`), and a missing or failing mail server crashed the sign-in page (now shows "the email couldn't be sent"). Not tested: building the Docker image itself.
 

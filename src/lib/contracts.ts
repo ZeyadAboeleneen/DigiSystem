@@ -5,25 +5,24 @@ import { formatDate, todayCairo, parseDay, type Lang } from "@/lib/format";
 import { escapeHtml } from "@/lib/pdf";
 
 // Contracts from templates (spec §4.12). A template is HTML with blanks written as
-// {{key}} or {{key|Label shown in the form}}. Generating a contract asks for every blank,
+// {{key}} or {{key|Label shown in the form}}, with ? after the key ({{key?|Label}}) when it may
+// stay empty. Generating a contract asks for every blank,
 // pre-filled where the app already knows the answer (client name, today's date…), then
 // freezes the filled-in text on the contract.
 
-const BLANK = /\{\{\s*([\p{L}\p{N}_]+)\s*(?:\|\s*([^}]+?)\s*)?\}\}/gu;
+const BLANK = /\{\{\s*([\p{L}\p{N}_]+)\s*(\?)?\s*(?:\|\s*([^}]+?)\s*)?\}\}/gu;
 
-export type TemplateField = { key: string; label: string };
+export type TemplateField = { key: string; label: string; optional: boolean };
 
-/** Every blank in a template, in order of first appearance. */
+/** Every blank in a template, in order of first appearance. One "?" makes the key optional everywhere. */
 export function templateFieldList(body: string): TemplateField[] {
-  const seen = new Map<string, string>();
-  for (const m of body.matchAll(BLANK)) {
-    if (!seen.has(m[1])) seen.set(m[1], m[2] ?? m[1].replace(/_/g, " "));
-    else if (m[2] && seen.get(m[1]) === m[1].replace(/_/g, " ")) seen.set(m[1], m[2]);
+  const seen = new Map<string, { label?: string; optional: boolean }>();
+  for (const [, key, mark, label] of body.matchAll(BLANK)) {
+    const f = seen.get(key);
+    seen.set(key, { label: f?.label ?? label, optional: !!mark || !!f?.optional });
   }
-  return [...seen].map(([key, label]) => ({ key, label }));
+  return [...seen].map(([key, f]) => ({ key, label: f.label ?? key.replace(/_/g, " "), optional: f.optional }));
 }
-
-export const templateFields = (body: string) => templateFieldList(body).map((f) => f.key);
 
 /** Fill the blanks. Values are escaped: what a partner types can never become markup. */
 export function fillTemplate(body: string, values: Record<string, string>) {

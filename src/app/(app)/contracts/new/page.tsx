@@ -73,6 +73,7 @@ export default async function NewContractPage({
       (f): FieldDef => ({
         name: `f_${f.key}`,
         label: f.label,
+        optional: f.optional,
         type: f.key.includes("terms") || f.key.includes("address") ? "textarea" : "text",
         defaultValue: known[f.key] ?? "",
       }),

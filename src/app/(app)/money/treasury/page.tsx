@@ -6,7 +6,7 @@ import { SmartForm } from "@/components/smart-form";
 import { Card, Empty, Notice, PageHeader, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
 import { formLabels, moneyNote } from "@/lib/fields";
-import { fmt, formatDate, todayCairo } from "@/lib/format";
+import { fmt, formatDate, parseDay, todayCairo } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 import { currentMonth, latestFx, partnerPositions, pi, treasuryBalance, treasuryPctOn } from "@/lib/money";
 import { saveFxRate, saveTreasuryPct } from "@/lib/money-actions";
@@ -22,7 +22,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const tt = t.money.treasury;
   const [balance, pct, fx, partners, moves] = await Promise.all([
     treasuryBalance(),
-    treasuryPctOn(new Date()),
+    treasuryPctOn(parseDay(todayCairo())),
     latestFx(),
     partnerPositions(),
     db.treasuryMove.findMany({

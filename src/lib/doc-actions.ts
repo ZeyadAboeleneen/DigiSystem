@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/smart-form";
 import { requirePartner } from "@/lib/auth";
-import { renderContract, templateFields } from "@/lib/contracts";
+import { renderContract, templateFieldList } from "@/lib/contracts";
 import { db } from "@/lib/db";
 import { fieldError, failed, validate } from "@/lib/form";
 import { parseDay, todayCairo } from "@/lib/format";
@@ -153,10 +153,10 @@ export async function generateContract(templateId: string, clientId: string, _pr
 
   const errors: Record<string, string> = {};
   const filled: Record<string, string> = {};
-  for (const f of templateFields(template.body)) {
-    const value = (values[`f_${f}`] ?? "").trim().slice(0, 2000);
-    if (!value) errors[`f_${f}`] = "required";
-    filled[f] = value;
+  for (const f of templateFieldList(template.body)) {
+    const value = (values[`f_${f.key}`] ?? "").trim().slice(0, 2000);
+    if (!value && !f.optional) errors[`f_${f.key}`] = "required";
+    filled[f.key] = value;
   }
   const engagementId = values.engagementId && /^[0-9a-f-]{36}$/i.test(values.engagementId) ? values.engagementId : null;
   if (Object.keys(errors).length) {
