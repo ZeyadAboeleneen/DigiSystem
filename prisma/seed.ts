@@ -22,16 +22,8 @@ const SETTINGS: Record<string, unknown> = {
   renewal_alert_days: 30,
   overdue_grace_days: 14,
   invoice_prefix: "DGV",
-  expense_categories: [
-    "سيرفرات",
-    "دومينات",
-    "اشتراكات وأدوات",
-    "إعلانات وبروموت",
-    "مرتبات وفريلانسرز",
-    "طباعة",
-    "أجهزة ومعدات",
-    "أخرى",
-  ],
+  // keys; the app translates them (enums.expenseCategory)
+  expense_categories: ["servers", "domains", "subscriptions", "ads", "salaries", "printing", "equipment", "other"],
 };
 
 function parsePartners(raw: string | undefined) {

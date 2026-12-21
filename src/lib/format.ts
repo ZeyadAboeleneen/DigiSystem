@@ -57,3 +57,10 @@ export function daysFromToday(date: Date) {
   const today = parseDay(todayCairo()).getTime();
   return Math.round((date.getTime() - today) / 86_400_000);
 }
+
+/** "2026-12" → "December 2026" / "ديسمبر 2026". */
+export function formatMonth(m: string, lang: Lang) {
+  return new Intl.DateTimeFormat(locale(lang), { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${m}-01T00:00:00.000Z`),
+  );
+}

@@ -3,8 +3,9 @@ import { Plus, Search } from "lucide-react";
 import { RecentClients } from "@/components/recent-clients";
 import { Badge, Card, Empty, PageHeader, PrimaryLink, RowLink } from "@/components/ui";
 import { db } from "@/lib/db";
-import { fmt } from "@/lib/format";
-import { getDict } from "@/lib/i18n";
+import { fmt, formatMoney } from "@/lib/format";
+import { clientOutstanding } from "@/lib/money";
+import { getDict, getI18n } from "@/lib/i18n";
 import { searchTokens } from "@/lib/text";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const t = await getDict();
+  const { t, lang } = await getI18n();
   const q = ((await searchParams).q ?? "").slice(0, 80);
   const tokens = searchTokens(q);
 
@@ -25,6 +26,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     }),
     q ? Promise.resolve([]) : db.client.findMany({ select: { id: true, name: true } }),
   ]);
+  const owed = await clientOutstanding(clients.map((c) => c.id));
+  const owedText = (id: string) => {
+    const o = owed.get(id);
+    if (!o) return null;
+    return [o.EGP ? formatMoney(o.EGP / 100, "EGP", lang) : null, o.USD ? formatMoney(o.USD / 100, "USD", lang) : null].filter(Boolean).join(" + ");
+  };
 
   return (
     <>
@@ -78,9 +85,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                         {[c.company, fmt(t.clients.engagementsCount, { n: c._count.engagements })].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    {c.status !== "active" && (
-                      <Badge tone={c.status === "archived" ? "neutral" : "warn"}>{t.enums.clientStatus[c.status]}</Badge>
-                    )}
+                    <span className="flex shrink-0 items-center gap-2">
+                      {owedText(c.id) && <span className="text-sm font-bold text-warn">{owedText(c.id)}</span>}
+                      {c.status !== "active" && (
+                        <Badge tone={c.status === "archived" ? "neutral" : "warn"}>{t.enums.clientStatus[c.status]}</Badge>
+                      )}
+                    </span>
                   </RowLink>
                 </li>
               ))}

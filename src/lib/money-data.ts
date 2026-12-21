@@ -1,0 +1,70 @@
+import "server-only";
+import type { Dict } from "@/i18n/en";
+import { db } from "@/lib/db";
+import { formatDate, type Lang } from "@/lib/format";
+import { EXPENSE_CATEGORIES } from "@/lib/schemas";
+
+// Option lists for the money forms, in the current language.
+
+type Opt = { value: string; label: string };
+
+export async function activeWallets() {
+  return db.wallet.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true } });
+}
+
+export async function partnerOptions(): Promise<Opt[]> {
+  const partners = await db.partner.findMany({ where: { activeTo: null }, orderBy: { name: "asc" } });
+  return partners.map((p) => ({ value: p.id, label: p.name }));
+}
+
+export async function clientOptions(): Promise<Opt[]> {
+  const clients = await db.client.findMany({ where: { status: { not: "archived" } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  return clients.map((c) => ({ value: c.id, label: c.name }));
+}
+
+export async function engagementOptions(clientId?: string): Promise<Opt[]> {
+  const rows = await db.engagement.findMany({
+    where: clientId ? { clientId } : { status: { in: ["in_progress", "delivered"] } },
+    orderBy: { occurredOn: "desc" },
+    include: { client: { select: { name: true } } },
+    take: 200,
+  });
+  return rows.map((e) => ({ value: e.id, label: clientId ? e.title : `${e.title} — ${e.client.name}` }));
+}
+
+/** Cycles still open (or the one being edited), labelled "Domain x — 31 Dec 2026". */
+export async function cycleOptions(lang: Lang, include?: string | null): Promise<Opt[]> {
+  const rows = await db.renewalCycle.findMany({
+    where: {
+      OR: [{ status: { in: ["upcoming", "due", "paid_cost", "collected"] }, renewal: { renewedBy: "digitiva" } }, ...(include ? [{ id: include }] : [])],
+    },
+    include: { renewal: { select: { name: true } } },
+    orderBy: { dueAt: "asc" },
+    take: 200,
+  });
+  return rows.map((c) => ({ value: c.id, label: `${c.renewal.name} — ${formatDate(c.dueAt, lang)}` }));
+}
+
+export async function serverOptions(): Promise<Opt[]> {
+  const rows = await db.server.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  return rows.map((s) => ({ value: s.id, label: s.name }));
+}
+
+/** Categories are keys in settings (configurable); known keys are translated, unknown shown as typed. */
+export async function categoryOptions(t: Dict, current?: string | null): Promise<Opt[]> {
+  const row = await db.setting.findUnique({ where: { key: "expense_categories" } });
+  const keys = Array.isArray(row?.value) ? (row.value as string[]) : [...EXPENSE_CATEGORIES];
+  const list = current && !keys.includes(current) ? [...keys, current] : keys;
+  return list.map((k) => ({ value: k, label: t.enums.expenseCategory[k] ?? k }));
+}
+
+export const categoryLabel = (t: Dict, key: string) => t.enums.expenseCategory[key] ?? key;
+
+/** "Paid from": every active wallet, then each partner paying out of pocket. */
+export async function sourceOptions(t: Dict): Promise<Opt[]> {
+  const [wallets, partners] = await Promise.all([activeWallets(), partnerOptions()]);
+  return [
+    ...wallets.map((w) => ({ value: `w:${w.id}`, label: w.currency === "EGP" ? w.name : `${w.name} (${w.currency})` })),
+    ...partners.map((p) => ({ value: `p:${p.value}`, label: t.money.expense.personally.replace("{name}", p.label) })),
+  ];
+}

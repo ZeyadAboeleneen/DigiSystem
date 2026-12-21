@@ -544,8 +544,9 @@ model Payout {
   updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
   partner Partner         @relation(fields: [partnerId], references: [id])
-  wallet  Wallet          @relation(fields: [walletId], references: [id])
-  ledger  PartnerLedger[]
+  wallet       Wallet          @relation(fields: [walletId], references: [id])
+  ledger       PartnerLedger[]
+  treasuryMove TreasuryMove?
 
   @@index([occurredOn])
   @@map("payouts")
@@ -559,6 +560,7 @@ model TreasuryMove {
   partnerId    String?          @map("partner_id") @db.Uuid
   monthCloseId String?          @map("month_close_id") @db.Uuid
   expenseId    String?          @map("expense_id") @db.Uuid
+  payoutId     String?          @unique @map("payout_id") @db.Uuid // the cash leaving a wallet for a loan_out
   note         String?
   createdBy    String?          @map("created_by") @db.Uuid
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
@@ -567,6 +569,7 @@ model TreasuryMove {
   partner    Partner?    @relation(fields: [partnerId], references: [id])
   monthClose MonthClose? @relation(fields: [monthCloseId], references: [id])
   expense    Expense?    @relation(fields: [expenseId], references: [id])
+  payout     Payout?     @relation(fields: [payoutId], references: [id])
 
   @@index([occurredOn])
   @@map("treasury_moves")

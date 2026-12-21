@@ -1,22 +1,37 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, RefreshCw, Server, Settings } from "lucide-react";
+import { Receipt, RefreshCw, Settings, Zap } from "lucide-react";
+import { Amount } from "@/components/money";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
-import { Card, Empty, SectionTitle } from "@/components/ui";
+import { Card, Empty, Notice, SectionTitle } from "@/components/ui";
+import { walletLabel } from "@/lib/fields";
 import { requirePartner } from "@/lib/auth";
-import { fmt } from "@/lib/format";
+import { fmt, formatMonth, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
+import { addMonths, cashPosition, closeGate, closeOf, currentMonth, monthFigures } from "@/lib/money";
 import { dueSoon } from "@/lib/renewals";
 
-// Home — spec §7. Due soon is live from Phase 1; cash and month figures arrive with
-// wallets and payments in Phase 2, and until then show "—" rather than invented numbers.
+// Home — spec §7: how much we have and where it sits, what's due, and this month at a glance.
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ renewed?: string; next?: string }> }) {
   const partner = await requirePartner();
   const sp = await searchParams;
   const { t, lang } = await getI18n();
   const h = t.home;
-  const { days, cycles } = await dueSoon(8);
+  const m = currentMonth();
+  const last = addMonths(m, -1);
+  const [{ days, cycles }, cash, month, lastMonth, lastClose, lastGate] = await Promise.all([
+    dueSoon(8),
+    cashPosition(),
+    monthFigures(m),
+    monthFigures(last),
+    closeOf(last),
+    closeGate(last),
+  ]);
+  // Remind to close last month only when it had money in it, isn't closed, and nothing earlier blocks it.
+  const closeDue =
+    lastGate.ok && (!lastClose || !!lastClose.reopenedAt) && (lastMonth.revenue !== 0 || lastMonth.expenses !== 0);
+  const hasWallets = cash.wallets.length > 0;
 
   return (
     <div className="space-y-5 px-5 pt-5">
@@ -40,27 +55,72 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <h1 id="cash-title" className="text-sm font-semibold text-paper/80">
           {h.cashTitle}
         </h1>
-        <p className="mt-2 text-4xl font-bold tracking-tight" aria-describedby="cash-empty">
-          {t.app.none}
-        </p>
-        <p id="cash-empty" className="mt-2 text-xs text-paper/70">
-          {h.cashEmpty}
-        </p>
-        <dl className="mt-5 grid grid-cols-3 gap-2 text-center text-xs">
-          {[h.treasury, h.owedPartners, h.free].map((label) => (
-            <div key={label} className="rounded-xl bg-navy/50 px-2 py-3">
-              <dt className="text-paper/70">{label}</dt>
-              <dd className="mt-1 text-base font-bold">{t.app.none}</dd>
-            </div>
+        {hasWallets ? (
+          <>
+            <p className="mt-2 text-4xl font-bold tracking-tight">
+              <Amount p={cash.total} lang={lang} tone />
+            </p>
+            {cash.byCurrency.USD !== 0 && (
+              <p className="mt-1 text-xs text-paper/70">
+                {formatMoney(cash.byCurrency.EGP / 100, "EGP", lang)} + {formatMoney(cash.byCurrency.USD / 100, "USD", lang)}
+              </p>
+            )}
+            {cash.usdUnpriced && <p className="mt-1 text-xs text-warn">{h.usdUnpriced}</p>}
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-4xl font-bold tracking-tight">{t.app.none}</p>
+            <p className="mt-2 text-xs text-paper/70">{h.cashEmpty}</p>
+            <Link href="/money/wallets/new" className="mt-3 inline-flex h-10 items-center rounded-full bg-paper px-4 text-sm font-bold text-navy">
+              {h.addWallets}
+            </Link>
+          </>
+        )}
+        <div className="mt-5 grid grid-cols-3 gap-2 text-center text-xs">
+          {[
+            { label: h.treasury, p: cash.treasury, href: "/money/treasury" },
+            { label: h.owedPartners, p: cash.owed, href: "/money/partners" },
+            { label: h.free, p: cash.free, href: "/money" },
+          ].map((x) => (
+            <Link key={x.label} href={x.href} className="rounded-xl bg-navy/50 px-2 py-3">
+              <span className="block text-paper/70">{x.label}</span>
+              <span className="mt-1 block text-base font-bold">
+                <Amount p={x.p} lang={lang} tone />
+              </span>
+            </Link>
           ))}
-        </dl>
+        </div>
+        {hasWallets && (
+          <ul className="mt-4 space-y-1.5 text-xs">
+            {cash.wallets.map((w) => (
+              <li key={w.id} className="flex justify-between gap-3">
+                <span className="truncate text-paper/70">{walletLabel(w)}</span>
+                <span className="font-semibold">
+                  <Amount p={w.balance} currency={w.currency} lang={lang} tone />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="grid grid-cols-3 gap-3">
-        <QuickAction href="/clients/new" icon={<Plus size={22} aria-hidden />} label={h.newClient} primary />
+        <QuickAction href="/money/quick-sale" icon={<Zap size={22} aria-hidden />} label={h.quickSale} primary />
+        <QuickAction href="/money/expenses/new?back=%2F" icon={<Receipt size={22} aria-hidden />} label={h.newExpense} />
         <QuickAction href="/renewals/new" icon={<RefreshCw size={22} aria-hidden />} label={h.newRenewal} />
-        <QuickAction href="/settings/servers" icon={<Server size={22} aria-hidden />} label={h.servers} />
       </div>
+
+      {closeDue && (
+        <Notice
+          action={
+            <Link href={`/money/close/${last}`} className="h-9 rounded-full px-3 py-2 text-sm font-bold text-blue-tint">
+              {h.closeAction}
+            </Link>
+          }
+        >
+          {fmt(h.closePrompt, { month: formatMonth(last, lang) })}
+        </Notice>
+      )}
 
       <RenewedNotice renewalId={sp.renewed} next={sp.next} back="/" t={t} lang={lang} />
 
@@ -86,16 +146,29 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </Card>
 
       <Card>
-        <SectionTitle>{h.thisMonth}</SectionTitle>
+        <SectionTitle
+          action={
+            <Link href="/money" className="text-xs font-semibold text-blue-tint">
+              {h.moneyLink}
+            </Link>
+          }
+        >
+          {h.thisMonth}
+        </SectionTitle>
         <dl className="grid grid-cols-3 gap-2 text-center">
-          {[h.revenue, h.expenses, h.net].map((label) => (
-            <div key={label}>
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="mt-1 text-lg font-bold">{t.app.none}</dd>
+          {[
+            { label: h.revenue, p: month.revenue },
+            { label: h.expenses, p: month.expenses },
+            { label: h.net, p: month.net },
+          ].map((x) => (
+            <div key={x.label}>
+              <dt className="text-xs text-muted">{x.label}</dt>
+              <dd className="mt-1 text-lg font-bold">
+                <Amount p={x.p} lang={lang} tone />
+              </dd>
             </div>
           ))}
         </dl>
-        <p className="mt-3 text-center text-xs text-muted">{h.moneyLater}</p>
       </Card>
     </div>
   );

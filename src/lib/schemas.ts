@@ -32,6 +32,8 @@ const optDay = z
   .transform((v) => (v === "" ? null : v));
 const optId = z
   .string()
+  .optional()
+  .default("")
   .refine((v) => v === "" || UUID.test(v), { error: "invalid_choice" })
   .transform((v) => (v === "" ? null : v));
 const optEmail = z
@@ -125,6 +127,131 @@ export const renewalSchema = z
   .transform((r) =>
     r.renewedBy === "client" ? { ...r, costAmount: "0", clientPrice: "0" } : r,
   );
+
+// ───────── money (spec §4.6–§4.10, §6.6) ─────────
+
+export const WALLET_KINDS = ["instapay", "vodafone_cash", "bank", "cash", "card", "other"] as const;
+export const CHARGED_TO = ["month", "treasury"] as const;
+export const DIRECTIONS = ["out", "in"] as const;
+export const SIGNS = ["plus", "minus"] as const;
+/** Default expense categories; the list itself lives in settings (expense_categories). */
+export const EXPENSE_CATEGORIES = ["servers", "domains", "subscriptions", "ads", "salaries", "printing", "equipment", "other"] as const;
+
+const RATE = /^\d{1,6}(\.\d{1,4})?$/;
+const id = z.string().refine((v) => UUID.test(v), { error: "required" });
+const optRate = z
+  .string()
+  .optional()
+  .default("")
+  .transform(normalizeNumber)
+  .refine((v) => v === "" || (RATE.test(v) && Number(v) > 0), { error: "invalid_rate" })
+  .transform((v) => (v === "" ? null : v));
+const positive = money.refine((v) => Number(v) > 0, { error: "invalid_amount" });
+
+export const walletSchema = z.object({
+  name: req(80),
+  kind: oneOf(WALLET_KINDS),
+  currency: oneOf(CURRENCIES),
+  holderPartnerId: optId,
+  openingBalance: money,
+  openingOn: day,
+  active: z.enum(["true", "false"]).optional().default("true"),
+});
+
+export const paymentSchema = z.object({
+  clientId: id,
+  engagementId: optId,
+  renewalCycleId: optId,
+  walletId: id,
+  amount: positive,
+  currency: oneOf(CURRENCIES),
+  fxRate: optRate,
+  receivedAt: day,
+  methodNote: opt(120),
+  note: opt(1000),
+});
+
+/** source is one select: "w:<wallet id>" or "p:<partner id>", so an expense always has exactly one. */
+export const expenseSchema = z.object({
+  category: req(60),
+  payee: opt(120),
+  amount: positive,
+  currency: oneOf(CURRENCIES),
+  fxRate: optRate,
+  paidAt: day,
+  source: z.string().refine((v) => /^[wp]:/.test(v) && UUID.test(v.slice(2)), { error: "required" }),
+  chargedTo: oneOf(CHARGED_TO),
+  renewalCycleId: optId,
+  serverId: optId,
+  note: opt(1000),
+});
+
+export const transferSchema = z.object({
+  fromWalletId: id,
+  toWalletId: id,
+  amount: positive,
+  fee: money.optional().default("0"),
+  fxRate: optRate,
+  occurredOn: day,
+  note: opt(1000),
+});
+
+export const payoutSchema = z.object({
+  partnerId: id,
+  walletId: id,
+  direction: oneOf(DIRECTIONS),
+  amount: positive,
+  fxRate: optRate,
+  occurredOn: day,
+  note: opt(1000),
+});
+
+export const treasuryLoanSchema = z.object({
+  partnerId: id,
+  walletId: id,
+  amount: positive,
+  fxRate: optRate,
+  occurredOn: day,
+  note: opt(1000),
+});
+
+/** A signed correction (treasury or a partner balance). Always needs a note. */
+export const adjustmentSchema = z.object({
+  partnerId: optId,
+  sign: oneOf(SIGNS),
+  amount: positive,
+  occurredOn: day,
+  note: req(500),
+});
+
+export const treasuryPctSchema = z.object({
+  pct: z
+    .string()
+    .transform(normalizeNumber)
+    .refine((v) => /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100, { error: "invalid_pct" }),
+  fromMonth: z.string().refine((v) => /^\d{4}-(0[1-9]|1[0-2])$/.test(v), { error: "invalid_date" }),
+});
+
+export const fxSchema = z.object({
+  date: day,
+  usdEgp: z
+    .string()
+    .transform(normalizeNumber)
+    .refine((v) => RATE.test(v) && Number(v) > 0, { error: "invalid_rate" }),
+});
+
+/** Quick sale (spec §4.2): an existing client or a new name, one engagement, one payment. */
+export const quickSaleSchema = z
+  .object({
+    clientId: optId,
+    clientName: opt(120),
+    type: oneOf(ENGAGEMENT_TYPES),
+    title: req(160),
+    amount: positive,
+    walletId: id,
+    receivedAt: day,
+  })
+  .refine((v) => v.clientId || v.clientName, { error: "client_or_name", path: ["clientName"] });
 
 export type FieldErrors = Record<string, string>;
 

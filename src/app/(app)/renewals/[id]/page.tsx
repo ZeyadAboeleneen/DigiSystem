@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Pencil, Pause, Play } from "lucide-react";
+import Link from "next/link";
+import { Banknote, Check, Pencil, Pause, Play, Receipt } from "lucide-react";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
 import { Badge, Card, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
@@ -34,7 +35,13 @@ export default async function RenewalPage({
         client: { select: { id: true, name: true } },
         asset: { select: { name: true } },
         server: { select: { id: true, name: true } },
-        cycles: { orderBy: { dueAt: "desc" } },
+        cycles: {
+          orderBy: { dueAt: "desc" },
+          include: {
+            payments: { where: { deletedAt: null }, select: { id: true } },
+            expenses: { where: { deletedAt: null }, select: { id: true } },
+          },
+        },
       },
     })
     .catch(() => null);
@@ -57,6 +64,25 @@ export default async function RenewalPage({
       <div className="space-y-4 px-5">
         <RenewedNotice renewalId={sp.renewed} next={sp.next} back={here} t={t} lang={lang} />
         <RenewalCard r={{ ...r, dueAt: open?.dueAt ?? null }} t={t} lang={lang} alertDays={days} back={here} />
+
+        {open && r.renewedBy === "digitiva" && (
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              href={`/money/expenses/new?cycle=${open.id}&back=${encodeURIComponent(here)}`}
+              className={`flex h-12 items-center justify-center gap-1.5 rounded-2xl border text-sm font-semibold ${open.expenses.length ? "border-green/40 text-green-tint" : "border-line"}`}
+            >
+              {open.expenses.length ? <Check size={16} aria-hidden /> : <Receipt size={16} aria-hidden />}
+              {open.expenses.length ? t.money.cycle.costPaid : t.money.cycle.recordCost}
+            </Link>
+            <Link
+              href={`/money/payments/new?cycle=${open.id}&back=${encodeURIComponent(here)}`}
+              className={`flex h-12 items-center justify-center gap-1.5 rounded-2xl border text-sm font-semibold ${open.payments.length ? "border-green/40 text-green-tint" : "border-line"}`}
+            >
+              {open.payments.length ? <Check size={16} aria-hidden /> : <Banknote size={16} aria-hidden />}
+              {open.payments.length ? t.money.cycle.collected : t.money.cycle.recordPayment}
+            </Link>
+          </div>
+        )}
 
         <Card>
           <dl className="space-y-2 text-sm">
@@ -89,7 +115,11 @@ export default async function RenewalPage({
           <ul className="divide-y divide-line">
             {r.cycles.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2.5 text-sm">
-                <span>{formatDate(c.dueAt, lang)}</span>
+                <span>
+                  {formatDate(c.dueAt, lang)}
+                  {c.expenses.length > 0 && <span className="ms-2 text-xs text-muted">· {t.money.cycle.costPaid}</span>}
+                  {c.payments.length > 0 && <span className="ms-2 text-xs text-green-tint">· {t.money.cycle.collected}</span>}
+                </span>
                 <Badge tone={c.status === "settled" ? "good" : c.status === "skipped" ? "neutral" : "info"}>
                   {c.status === "settled" ? t.renewals.markRenewed : t.renewals.nextDue}
                 </Badge>

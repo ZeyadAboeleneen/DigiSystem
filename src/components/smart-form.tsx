@@ -12,7 +12,7 @@ export type FormState = { errors?: Record<string, string>; values?: Record<strin
 export type FieldDef = {
   name: string;
   label: string;
-  type: "text" | "email" | "tel" | "url" | "textarea" | "select" | "date" | "money";
+  type: "text" | "email" | "tel" | "url" | "textarea" | "select" | "date" | "money" | "rate" | "hidden";
   options?: { value: string; label: string }[];
   optional?: boolean;
   hint?: string;
@@ -34,6 +34,7 @@ export type FormLabels = {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+const RATE = /^\d{1,6}(\.\d{1,4})?$/;
 
 function normalizeNumber(v: string) {
   return v
@@ -47,6 +48,7 @@ function checkField(f: FieldDef, value: string): string | null {
   if (!v) return f.optional || f.type === "select" ? null : "required";
   if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "invalid_email";
   if (f.type === "money" && !MONEY.test(normalizeNumber(v))) return "invalid_amount";
+  if (f.type === "rate" && !RATE.test(normalizeNumber(v))) return "invalid_rate";
   if (f.type === "date" && !DAY.test(v)) return "invalid_date";
   if (f.type === "url" && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v)) return "invalid_url";
   return null;
@@ -93,11 +95,19 @@ export function SmartForm({
     });
   };
 
-  const shown = fields.filter(visible);
-  const formError = state.errors?._form;
+  const shown = fields.filter((f) => f.type !== "hidden" && visible(f));
+  const hidden = fields.filter((f) => f.type === "hidden");
+  // An error on a field that isn't on screen (hidden or not shown) must still be seen.
+  const onScreen = new Set(shown.map((f) => f.name));
+  const formError =
+    state.errors?._form ??
+    Object.entries(state.errors ?? {}).find(([k]) => k !== "_form" && !onScreen.has(k))?.[1];
 
   return (
     <form action={formAction} className="space-y-5" noValidate>
+      {hidden.map((f) => (
+        <input key={f.name} type="hidden" name={f.name} value={f.defaultValue ?? ""} />
+      ))}
       <div className="grid grid-cols-2 gap-x-3 gap-y-5">
         {shown.map((f) => {
           const id = `f-${f.name}`;
@@ -149,10 +159,10 @@ export function SmartForm({
               ) : (
                 <input
                   {...common}
-                  type={f.type === "money" ? "text" : f.type}
-                  inputMode={f.type === "money" ? "decimal" : f.type === "tel" ? "tel" : undefined}
+                  type={f.type === "money" || f.type === "rate" ? "text" : f.type}
+                  inputMode={f.type === "money" || f.type === "rate" ? "decimal" : f.type === "tel" ? "tel" : undefined}
                   placeholder={f.placeholder}
-                  className={`${control} ${border} h-12 ${f.ltr || f.type === "money" ? "text-start" : ""}`}
+                  className={`${control} ${border} h-12 ${f.ltr || f.type === "money" || f.type === "rate" ? "text-start" : ""}`}
                   onBlur={(e) => onBlur(f, e.target.value)}
                 />
               )}

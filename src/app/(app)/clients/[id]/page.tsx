@@ -5,12 +5,17 @@ import { Archive, ExternalLink, Mail, Pencil, Phone, Plus, RotateCcw } from "luc
 import { RememberClient } from "@/components/recent-clients";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
-import { Badge, Card, Empty, Notice, SecondaryLink } from "@/components/ui";
+import { Badge, Card, Empty, Notice, SecondaryLink, SectionTitle } from "@/components/ui";
 import { setClientArchived } from "@/lib/actions";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 import { alertDays } from "@/lib/renewals";
+import type { Dict } from "@/i18n/en";
+import type { Lang } from "@/lib/format";
+import { Amount, MoneyRow } from "@/components/money";
+import { walletLabel } from "@/lib/fields";
+import { latestFx, paidToward, pi } from "@/lib/money";
 
 const TABS = ["work", "assets", "renewals", "money"] as const;
 type Tab = (typeof TABS)[number];
@@ -81,6 +86,7 @@ export default async function ClientPage({
         </Notice>
       )}
       {sp.done === "restored" && <Notice>{t.clients.restored}</Notice>}
+      {sp.done === "sold" && <Notice>{t.money.quick.done}</Notice>}
       <RenewedNotice renewalId={sp.renewed} next={sp.next} back={here} t={t} lang={lang} />
 
       <Card>
@@ -245,7 +251,79 @@ export default async function ClientPage({
         </section>
       )}
 
-      {tab === "money" && <Empty title={t.money.empty} hint={t.clients.moneyLater} />}
+      {tab === "money" && <MoneyTab clientId={id} t={t} lang={lang} />}
     </div>
+  );
+}
+
+/** What each job cost, what's paid and what's left, then every payment (spec §4.2). */
+async function MoneyTab({ clientId, t, lang }: { clientId: string; t: Dict; lang: Lang }) {
+  const ct = t.money.clientTab;
+  const [engagements, payments, fx] = await Promise.all([
+    db.engagement.findMany({
+      where: { clientId, status: { not: "lead" } },
+      include: { payments: { where: { deletedAt: null }, select: { amount: true, currency: true, amountEgp: true } } },
+      orderBy: { occurredOn: "desc" },
+    }),
+    db.payment.findMany({ where: { clientId, deletedAt: null }, include: { wallet: true, engagement: { select: { title: true } } }, orderBy: { receivedAt: "desc" } }),
+    latestFx(),
+  ]);
+  const back = encodeURIComponent(`/clients/${clientId}?tab=money`);
+
+  return (
+    <section className="space-y-3">
+      <div className="flex justify-end">
+        <SecondaryLink href={`/money/payments/new?client=${clientId}&back=${back}`}>
+          <Plus size={16} aria-hidden />
+          {ct.addPayment}
+        </SecondaryLink>
+      </div>
+      {engagements.length > 0 && (
+        <Card>
+          <div className="divide-y divide-line">
+            {engagements.map((e) => {
+              const paid = paidToward(e, e.payments, fx?.rate ?? null);
+              const left = pi(e.price) - paid;
+              const cancelled = e.status === "cancelled";
+              return (
+                <MoneyRow
+                  key={e.id}
+                  href={left > 0 && !cancelled ? `/money/payments/new?client=${clientId}&engagement=${e.id}&back=${back}` : undefined}
+                  title={e.title}
+                  sub={fmt(ct.paidOf, { paid: formatMoney(paid / 100, e.currency, lang), price: formatMoney(e.price, e.currency, lang) })}
+                  amount={
+                    cancelled ? (
+                      <Badge>{t.enums.engagementStatus.cancelled}</Badge>
+                    ) : left > 0 ? (
+                      <span className="text-warn"><Amount p={left} currency={e.currency} lang={lang} /></span>
+                    ) : (
+                      <Badge tone="good">{ct.settled}</Badge>
+                    )
+                  }
+                />
+              );
+            })}
+          </div>
+        </Card>
+      )}
+      <Card>
+        <SectionTitle>{ct.payments}</SectionTitle>
+        {payments.length === 0 ? (
+          <Empty title={ct.noPayments} />
+        ) : (
+          <div className="divide-y divide-line">
+            {payments.map((p) => (
+              <MoneyRow
+                key={p.id}
+                href={`/money/payments/${p.id}`}
+                title={p.engagement?.title ?? walletLabel(p.wallet)}
+                sub={`${formatDate(p.receivedAt, lang)} · ${walletLabel(p.wallet)}`}
+                amount={<span className="text-green-tint"><Amount p={pi(p.amount)} currency={p.currency} lang={lang} /></span>}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+    </section>
   );
 }

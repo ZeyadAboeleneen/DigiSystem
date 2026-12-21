@@ -3,12 +3,12 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import type { z } from "zod";
 import type { FormState } from "@/components/smart-form";
 import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { parseDay, toDay } from "@/lib/format";
-import { getDict, LANG_COOKIE } from "@/lib/i18n";
+import { failed, validate } from "@/lib/form";
+import { LANG_COOKIE } from "@/lib/i18n";
 import { markRenewed, setNextDue, undoRenewed } from "@/lib/renewals";
 import {
   assetSchema,
@@ -16,28 +16,8 @@ import {
   engagementSchema,
   renewalSchema,
   serverSchema,
-  toFieldErrors,
 } from "@/lib/schemas";
 import { buildSearchText } from "@/lib/text";
-
-// Every mutation: session check → same validation as the form → write → redirect.
-// Failed saves return the typed values so nothing the user entered is lost.
-
-type Values = Record<string, string>;
-
-async function validate<S extends z.ZodType>(schema: S, data: FormData) {
-  await requirePartner();
-  const values = Object.fromEntries([...data.entries()].map(([k, v]) => [k, String(v)])) as Values;
-  const parsed = schema.safeParse(values);
-  if (parsed.success) return { ok: true as const, data: parsed.data as z.infer<S>, values };
-  const t = await getDict();
-  return { ok: false as const, state: { errors: toFieldErrors(parsed.error, t.errors), values } satisfies FormState };
-}
-
-async function failed(values: Values, key = "generic"): Promise<FormState> {
-  const t = await getDict();
-  return { errors: { _form: (t.errors as Record<string, string>)[key] ?? t.errors.generic }, values };
-}
 
 const optDate = (v: string | null) => (v ? parseDay(v) : null);
 

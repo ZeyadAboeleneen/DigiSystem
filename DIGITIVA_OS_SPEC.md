@@ -1,4 +1,4 @@
-# Digitiva OS — Complete Build Brief (v1.1)
+# Digitiva OS — Complete Build Brief (v1.2)
 
 > **How to use this document.** This is the full specification for an internal operations app for Digitiva. Build it phase by phase, in the order given in section 12. Do not add features outside this document without asking. Where this document says "configurable", store the value in the database, never hard-code it. Where it says "never invent", the system must show an empty or "not enough data" state instead of a guess.
 
@@ -20,6 +20,16 @@
 - **Hosting.** Docker Compose behind the server's existing nginx. No Caddy, and no integration with the removed Digitiva Panel (§10).
 - **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
 - **Language (decided 2026-12-21, after v1.1).** English is the main language and Arabic the second; each partner switches in Settings. Quick sale moves to Phase 2, because it records a payment into a wallet (§1, §12).
+
+### Changes in v1.2 (decided while building Phase 2, 2026-12-21)
+
+- **Ledger signs corrected.** A partner's balance is what the company owes them. `loan_to_company` is now − and its repayment +, and the separate `treasury_loan` ledger row is gone (§4.10, §6.3).
+- **One identity holds at all times:** cash in wallets = treasury + what is owed to partners + free (§6.4).
+- **Transfer fees** count as expenses of the month they were paid in (§6.2).
+- **Close order.** A month can only be closed after it ends and after every earlier month with money in it is closed. Only the latest closed month can be reopened (§6.2).
+- **A closed month shows what its close wrote,** not a fresh calculation from today's balances (§6.2).
+- **A treasury loan** may not be larger than the treasury balance (§6.6).
+- **Wallets** have an opening balance and date. Rows dated before that date do not count (§6.4).
 
 ---
 
@@ -160,13 +170,16 @@ A ledger per partner (`partner_ledger`). Every entry carries a date, an amount i
 | `payout` | − | the partner actually takes money (from a wallet) |
 | `deposit` | + | the partner puts their own money into a wallet |
 | `paid_personally` | + | the partner paid a company expense from their own pocket |
-| `loan_to_company` | + | the partner covers a deficit the treasury could not |
-| `loan_to_company_repaid` | − | the company repays it (automatically at the next positive close, before the treasury cut) |
-| `treasury_loan` | − | the partner borrows from the treasury |
-| `treasury_loan_deducted` | + | at close, deducted from the partner's share and returned to the treasury |
+| `loan_to_company` | − | the partner takes on the part of a deficit the treasury could not cover |
+| `loan_to_company_repaid` | + | the company repays it (automatically at the next positive close, before the treasury cut) |
+| `treasury_loan_deducted` | − | at close, part of the share goes back to the treasury to repay a treasury loan |
 | `adjustment` | ± | needs a note |
 
 A share that is not withdrawn simply stays as a positive balance. It is owed to the partner, and the company may still spend the cash — the home screen shows how much is owed.
+
+`loan_to_company` is negative because the loss has already left the wallets. If it pulls the partner's balance below zero, the partner puts that money into a company wallet, recorded as a `deposit`. Either way it comes back as `loan_to_company_repaid` before the next split.
+
+A treasury loan does not touch the partner ledger when it is given: it is a payout from a wallet plus a `loan_out` treasury move (§6.3).
 
 ### 4.11 Reports
 One screen with a period picker: this month / this year / all time / custom range. For the chosen period it shows:
@@ -270,14 +283,19 @@ Run on the last day of month M, or any time after. All amounts are in EGP and co
 6. If net < 0, the deficit is covered per §6.3.
 7. Before confirming, the close screen shows the upcoming cycle costs and server costs for the next 30 days, so the partners can choose to take less. Taking less is simply not withdrawing — the share stays in the partner balance.
 8. Confirming writes `month_closes` with a full snapshot, the treasury moves and the ledger rows, and **locks M**. Locked means no payment or expense dated in M can be created, edited or deleted.
-9. **Reopen** needs a reason and reverses that close's rows (as new reversing rows). Rows from a later close stay untouched unless it is reopened too.
+9. **Reopen** needs a reason and reverses that close's rows (as new reversing rows, dated the month's last day). Only the latest closed month can be reopened. Closing it again updates the same close and keeps the earlier close in its history.
+
+Transfer fees count as `expenses` of the month the transfer was made in.
+
+**Order.** Month M can be closed only after it has ended, and only when every earlier month with a payment or expense is closed. A closed month's screen shows the figures saved by its close.
 
 ### 6.3 Deficits and loans
 - **Deficit (net < 0).** The treasury covers it (`deficit_cover`) up to its balance. Whatever remains, the close screen requires one or more partners to cover as `loan_to_company`. The close cannot be confirmed until the deficit is fully covered.
-- **Treasury loan to a partner.** This is a `loan_out` treasury move plus a `treasury_loan` ledger row. It is deducted automatically at every following close until fully repaid (§6.2 step 5).
+- **Treasury loan to a partner.** This is a payout from a wallet plus a `loan_out` treasury move linked to it. It is deducted automatically at every following close until fully repaid (§6.2 step 5): the deduction is a `treasury_loan_deducted` ledger row and a `loan_repaid` treasury move of the same amount.
 
 ### 6.4 Cash on hand (home screen)
-- **Wallet balance** = opening + payments in + transfers in + partner deposits in − transfers out − fees − expenses out − payouts out.
+- **Wallet balance** = opening + payments in + transfers in + partner deposits in − transfers out − fees − expenses out − payouts out. Only rows dated on or after the wallet's opening date count.
+- A row may go into a wallet of the same currency, or into an EGP wallet (counted at its `amount_egp`). A USD wallet cannot take an EGP row. A transfer needs both wallets in the same currency.
 - **Total cash** = Σ wallet balances. Shown per currency, and as a total in EGP at the latest rate.
 - Total cash is then broken down into:
   - **Treasury** = Σ treasury_moves
@@ -296,6 +314,7 @@ Validation is shared between client and server through one schema per form.
 - Nothing can be dated inside a closed month.
 - An expense has exactly one source: a wallet or a partner.
 - A payout may not exceed the source wallet's balance.
+- A treasury loan may not exceed the treasury balance.
 
 ---
 
