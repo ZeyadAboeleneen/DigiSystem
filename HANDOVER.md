@@ -34,8 +34,6 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 
 ### Small known gaps (not blocking)
 
-- There is no screen to change partner weights yet. They are seeded 1 : 1 : 1 and live in the `partner_weights` table.
-- Home only reminds you to close **last** month. If an older month is still open, the reminder does not show. Use Money → Month close.
 - In the partner history, reversal rows from a reopen made before 2026-12-21 are dated the 1st of the month. New ones are dated the month's last day. This only affects old local test data.
 
 ---
@@ -106,6 +104,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-21 · Rawan (with Claude) · Shares screen (Money → Partners → Shares): treasury % and partner weights, changed from a chosen month that isn't closed; old weight rows are closed and new ones opened, never edited; audited. Home's close reminder now points to the oldest open month with money in it. Tested on a throwaway database (split from January applied, December untouched, bad input refused). Not tested: the "month is closed" refusal on this screen.
 
 - 2026-12-21 · Rawan (with Claude) · Tested Phases 3–4 and part of passkeys on a throwaway local database with test data: daily check (4 correct alerts, no duplicates on re-run), invoice create/edit/PDF (en + ar)/payment → Paid, receipt PDF, contract from template → PDF (typed HTML escaped) → signed upload (private without login), price hints (median/range/latest/renewal; "not enough data" under 3; cancelled jobs ignored), every DIVO tool against hand-checked numbers, DIVO's "not connected" message, code login. Fixed: DIVO images were blocked by the login proxy (`divo/` now excluded), the invoice form listed every client's renewals (now only the chosen client's). Not tested: a real DIVO chat (no API key), adding a passkey (needs a real device prompt).
 

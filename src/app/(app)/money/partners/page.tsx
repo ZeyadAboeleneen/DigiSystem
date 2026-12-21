@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Scale } from "lucide-react";
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, PageHeader } from "@/components/ui";
 import { fmt, formatMoney } from "@/lib/format";
@@ -34,6 +36,10 @@ export default async function PartnersPage() {
           </div>
           <p className="mt-3 text-xs text-muted">{fmt(pt.balanceHint, {})}</p>
         </Card>
+        <Link href="/money/partners/shares" className="mt-4 flex h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-sm font-semibold">
+          <Scale className="size-4" aria-hidden />
+          {pt.shares}
+        </Link>
       </div>
     </>
   );

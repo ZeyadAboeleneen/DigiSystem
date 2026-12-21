@@ -31,9 +31,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     closeGate(last),
     db.notification.count({ where: { readAt: null } }),
   ]);
-  // Remind to close last month only when it had money in it, isn't closed, and nothing earlier blocks it.
-  const closeDue =
-    lastGate.ok && (!lastClose || !!lastClose.reopenedAt) && (lastMonth.revenue !== 0 || lastMonth.expenses !== 0);
+  // Remind to close last month when it had money in it and isn't closed. If an older month with money
+  // in it is still open, that one has to be closed first, so the reminder points there instead.
+  const closeDue = lastGate.ok
+    ? (!lastClose || !!lastClose.reopenedAt) && (lastMonth.revenue !== 0 || lastMonth.expenses !== 0)
+      ? last
+      : null
+    : lastGate.reason === "order" && lastGate.month
+      ? lastGate.month
+      : null;
   const hasWallets = cash.wallets.length > 0;
 
   return (
@@ -152,12 +158,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {closeDue && (
         <Notice
           action={
-            <Link href={`/money/close/${last}`} className="h-9 rounded-full px-3 py-2 text-sm font-bold text-blue-tint">
+            <Link href={`/money/close/${closeDue}`} className="h-9 rounded-full px-3 py-2 text-sm font-bold text-blue-tint">
               {h.closeAction}
             </Link>
           }
         >
-          {fmt(h.closePrompt, { month: formatMonth(last, lang) })}
+          {fmt(h.closePrompt, { month: formatMonth(closeDue, lang) })}
         </Notice>
       )}
 
