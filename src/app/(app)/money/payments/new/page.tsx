@@ -26,15 +26,15 @@ export default async function NewPaymentPage({
   const { t, lang } = await getI18n();
   const back = safeBack(sp.back, "/money");
 
-  // A renewal cycle brings its client, price and currency with it.
-  const cycle = sp.cycle && UUID.test(sp.cycle) ? await db.renewalCycle.findUnique({ where: { id: sp.cycle }, include: { renewal: true } }) : null;
-  const clientId = invoice?.clientId ?? cycle?.renewal.clientId ?? (sp.client && UUID.test(sp.client) ? sp.client : undefined);
-  const engagement = sp.engagement && UUID.test(sp.engagement) ? await db.engagement.findUnique({ where: { id: sp.engagement } }) : null;
   // An invoice brings its client, currency and what is still owed on it.
   const invoice =
     sp.invoice && UUID.test(sp.invoice)
       ? await db.invoice.findUnique({ where: { id: sp.invoice }, include: { payments: { where: { deletedAt: null }, select: { amount: true, currency: true, amountEgp: true } } } })
       : null;
+  // A renewal cycle brings its client, price and currency with it.
+  const cycle = sp.cycle && UUID.test(sp.cycle) ? await db.renewalCycle.findUnique({ where: { id: sp.cycle }, include: { renewal: true } }) : null;
+  const clientId = invoice?.clientId ?? cycle?.renewal.clientId ?? (sp.client && UUID.test(sp.client) ? sp.client : undefined);
+  const engagement = sp.engagement && UUID.test(sp.engagement) ? await db.engagement.findUnique({ where: { id: sp.engagement } }) : null;
 
   const [wallets, clients, engagements, cycles, invoices, fx] = await Promise.all([
     activeWallets(),

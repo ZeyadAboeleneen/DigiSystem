@@ -23,6 +23,8 @@ export type FieldDef = {
   showWhen?: { field: string; is?: string; not?: string };
   /** Two fields with half: true sit side by side. */
   half?: boolean;
+  /** Height of a textarea, in lines. */
+  rows?: number;
 };
 
 export type FormLabels = {
@@ -151,7 +153,7 @@ export function SmartForm({
               ) : f.type === "textarea" ? (
                 <textarea
                   {...common}
-                  rows={3}
+                  rows={f.rows ?? 3}
                   placeholder={f.placeholder}
                   className={`${control} ${border} py-3`}
                   onBlur={(e) => onBlur(f, e.target.value)}

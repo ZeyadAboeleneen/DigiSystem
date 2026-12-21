@@ -3,7 +3,7 @@ import { getCurrentPartner } from "@/lib/auth";
 import { CONTENT_TYPES, storagePath } from "@/lib/storage";
 
 // GET /api/files/contracts/<id>.pdf — stored files, for logged-in partners only.
-export async function GET(_request: Request, ctx: RouteContext<"/api/files/[...key]">) {
+export async function GET(_request: Request, ctx: { params: Promise<{ key: string[] }> }) {
   if (!(await getCurrentPartner())) return new Response("Unauthorized", { status: 401 });
   const key = (await ctx.params).key.join("/");
   let full: string;

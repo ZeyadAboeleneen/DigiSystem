@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeftRight, BarChart3, Landmark, Lock, Users, Wallet, Zap } from "lucide-react";
+import { ArrowLeftRight, BarChart3, FileText, Landmark, Lock, Users, Wallet, Zap } from "lucide-react";
 import { Amount, DeletedNotice, MoneyBar, MoneyRow, MonthSwitcher } from "@/components/money";
 import { Badge, Card, Empty, Notice, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -42,6 +42,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     { href: "/money/treasury", label: mt.links.treasury, icon: Landmark },
     { href: "/money/close", label: mt.links.closes, icon: Lock },
     { href: "/money/reports", label: mt.links.reports, icon: BarChart3 },
+    { href: "/invoices", label: mt.links.invoices, icon: FileText },
     { href: "/money/transfers/new", label: mt.add.transfer, icon: ArrowLeftRight },
   ];
 

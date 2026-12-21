@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Check, LogOut, Server } from "lucide-react";
+import { Bell, Check, FileSignature, LogOut, Server } from "lucide-react";
 import { Card, RowLink, PageHeader, SectionTitle } from "@/components/ui";
 import { setLanguage } from "@/lib/actions";
 import { requirePartner } from "@/lib/auth";
@@ -52,13 +52,31 @@ export default async function SettingsPage() {
           <p className="mt-2 text-xs text-muted">{s.languageHint}</p>
         </Card>
 
-        <Card>
+        <Card className="divide-y divide-line py-2">
           <RowLink href="/settings/servers">
             <span className="flex items-center gap-3">
               <Server size={18} aria-hidden className="text-blue-tint" />
               <span>
                 <span className="block font-semibold">{s.servers}</span>
                 <span className="block text-xs text-muted">{s.serversHint}</span>
+              </span>
+            </span>
+          </RowLink>
+          <RowLink href="/settings/templates">
+            <span className="flex items-center gap-3">
+              <FileSignature size={18} aria-hidden className="text-blue-tint" />
+              <span>
+                <span className="block font-semibold">{s.templates}</span>
+                <span className="block text-xs text-muted">{s.templatesHint}</span>
+              </span>
+            </span>
+          </RowLink>
+          <RowLink href="/notifications">
+            <span className="flex items-center gap-3">
+              <Bell size={18} aria-hidden className="text-blue-tint" />
+              <span>
+                <span className="block font-semibold">{s.notifications}</span>
+                <span className="block text-xs text-muted">{s.notificationsHint}</span>
               </span>
             </span>
           </RowLink>

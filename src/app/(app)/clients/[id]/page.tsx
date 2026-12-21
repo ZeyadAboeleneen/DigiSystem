@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Archive, ExternalLink, Mail, Pencil, Phone, Plus, RotateCcw } from "lucide-react";
+import { Archive, ExternalLink, FileSignature, Mail, Pencil, Phone, Plus, RotateCcw } from "lucide-react";
 import { RememberClient } from "@/components/recent-clients";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
@@ -16,8 +16,10 @@ import type { Lang } from "@/lib/format";
 import { Amount, MoneyRow } from "@/components/money";
 import { walletLabel } from "@/lib/fields";
 import { latestFx, paidToward, pi } from "@/lib/money";
+import { invoicePaid } from "@/lib/invoices";
+import { daysFromToday } from "@/lib/format";
 
-const TABS = ["work", "assets", "renewals", "money"] as const;
+const TABS = ["work", "assets", "renewals", "money", "docs"] as const;
 type Tab = (typeof TABS)[number];
 
 async function load(id: string) {
@@ -63,6 +65,7 @@ export default async function ClientPage({
     assets: client.assets.length,
     renewals: client.renewals.length,
     money: null,
+    docs: null,
   };
 
   return (
@@ -133,7 +136,7 @@ export default async function ClientPage({
         </div>
       </Card>
 
-      <nav aria-label={t.clients.title} className="grid grid-cols-4 gap-1 rounded-2xl bg-surface p-1">
+      <nav aria-label={t.clients.title} className="grid grid-cols-5 gap-1 rounded-2xl bg-surface p-1">
         {TABS.map((key) => (
           <Link
             key={key}
@@ -252,6 +255,7 @@ export default async function ClientPage({
       )}
 
       {tab === "money" && <MoneyTab clientId={id} t={t} lang={lang} />}
+      {tab === "docs" && <DocsTab clientId={id} t={t} lang={lang} />}
     </div>
   );
 }
@@ -319,6 +323,98 @@ async function MoneyTab({ clientId, t, lang }: { clientId: string; t: Dict; lang
                 title={p.engagement?.title ?? walletLabel(p.wallet)}
                 sub={`${formatDate(p.receivedAt, lang)} · ${walletLabel(p.wallet)}`}
                 amount={<span className="text-green-tint"><Amount p={pi(p.amount)} currency={p.currency} lang={lang} /></span>}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+    </section>
+  );
+}
+
+/** Invoices and contracts for this client (spec §4.1, §4.12). */
+async function DocsTab({ clientId, t, lang }: { clientId: string; t: Dict; lang: Lang }) {
+  const [invoices, contracts, fx] = await Promise.all([
+    db.invoice.findMany({
+      where: { clientId },
+      include: { payments: { where: { deletedAt: null }, select: { amount: true, currency: true, amountEgp: true } } },
+      orderBy: { issuedAt: "desc" },
+    }),
+    db.contract.findMany({ where: { clientId }, orderBy: { createdAt: "desc" } }),
+    latestFx(),
+  ]);
+  const back = encodeURIComponent(`/clients/${clientId}?tab=docs`);
+  const i = t.invoices;
+  const c = t.contracts;
+
+  return (
+    <section className="space-y-3">
+      <Card>
+        <SectionTitle
+          action={
+            <Link href={`/invoices/new?client=${clientId}&back=${back}`} className="flex items-center gap-1 text-xs font-semibold text-blue-tint">
+              <Plus size={14} aria-hidden />
+              {i.new}
+            </Link>
+          }
+        >
+          {i.title}
+        </SectionTitle>
+        {invoices.length === 0 ? (
+          <Empty title={i.empty} hint={i.emptyHint} />
+        ) : (
+          <div className="divide-y divide-line">
+            {invoices.map((inv) => {
+              const left = Math.max(0, pi(inv.total) - invoicePaid(inv, inv.payments, fx?.rate ?? null));
+              const overdue = inv.status === "issued" && daysFromToday(inv.dueAt) < 0;
+              return (
+                <MoneyRow
+                  key={inv.id}
+                  href={`/invoices/${inv.id}`}
+                  title={<span dir="ltr">{inv.number}</span>}
+                  sub={fmt(i.dueOn, { date: formatDate(inv.dueAt, lang) })}
+                  amount={
+                    inv.status === "issued" ? (
+                      <span className={overdue ? "text-danger" : "text-warn"}>
+                        <Amount p={left} currency={inv.currency} lang={lang} />
+                      </span>
+                    ) : (
+                      <Badge tone={inv.status === "paid" ? "good" : "neutral"}>{i.status[inv.status]}</Badge>
+                    )
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      </Card>
+      <Card>
+        <SectionTitle
+          action={
+            <Link href={`/contracts/new?client=${clientId}`} className="flex items-center gap-1 text-xs font-semibold text-blue-tint">
+              <Plus size={14} aria-hidden />
+              {c.new}
+            </Link>
+          }
+        >
+          {c.title}
+        </SectionTitle>
+        {contracts.length === 0 ? (
+          <Empty title={c.empty} hint={c.emptyHint} />
+        ) : (
+          <div className="divide-y divide-line">
+            {contracts.map((k) => (
+              <MoneyRow
+                key={k.id}
+                href={`/contracts/${k.id}`}
+                title={
+                  <span className="inline-flex items-center gap-2">
+                    <FileSignature size={15} aria-hidden className="text-blue-tint" />
+                    <span dir="auto">{k.title}</span>
+                  </span>
+                }
+                sub={formatDate(k.occurredOn, lang)}
+                amount={<Badge tone={k.status === "signed" ? "good" : k.status === "sent" ? "info" : "neutral"}>{c.status[k.status]}</Badge>}
               />
             ))}
           </div>

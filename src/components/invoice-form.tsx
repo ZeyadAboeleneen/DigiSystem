@@ -45,6 +45,37 @@ const toNumber = (v: string) =>
       .replace(/٫/g, "."),
   ) || 0;
 
+function Field({
+  id,
+  label,
+  optional,
+  optionalLabel,
+  children,
+  error,
+}: {
+  id: string;
+  label: string;
+  optional?: boolean;
+  optionalLabel: string;
+  children: React.ReactNode;
+  error?: string;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold">
+        {label}
+        {optional && <span className="text-xs font-normal text-muted">({optionalLabel})</span>}
+      </label>
+      {children}
+      {error && (
+        <p role="alert" className="mt-1.5 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function InvoiceForm({
   action,
   labels,
@@ -60,12 +91,12 @@ export function InvoiceForm({
   clients: Opt[];
   engagements: (Opt & { clientId: string; price?: string; currency?: string })[];
   cycles: Opt[];
-  defaults: Record<string, string> & { lines?: Line[] };
+  defaults: { [key: string]: string | Line[] | undefined; lines?: Line[] };
   cancelHref: string;
   lang: "en" | "ar";
 }) {
   const [state, formAction, pending] = useActionState(action, {});
-  const v = (k: string) => state.values?.[k] ?? defaults[k] ?? "";
+  const v = (k: string) => state.values?.[k] ?? (typeof defaults[k] === "string" ? (defaults[k] as string) : "");
   const [clientId, setClientId] = useState(v("clientId"));
   const [currency, setCurrency] = useState(v("currency") || "EGP");
   const [lines, setLines] = useState<Line[]>(() => {
@@ -84,26 +115,12 @@ export function InvoiceForm({
   const err = (k: string) => state.errors?.[k];
   const clientEngagements = engagements.filter((e) => !clientId || e.clientId === clientId);
 
-  const Field = ({ id, label, optional, children, error }: { id: string; label: string; optional?: boolean; children: React.ReactNode; error?: string }) => (
-    <div>
-      <label htmlFor={id} className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold">
-        {label}
-        {optional && <span className="text-xs font-normal text-muted">({labels.optional})</span>}
-      </label>
-      {children}
-      {error && (
-        <p role="alert" className="mt-1.5 text-sm text-danger">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 
   return (
     <form action={formAction} className="space-y-5" noValidate>
       <input type="hidden" name="lines" value={JSON.stringify(lines)} />
 
-      <Field id="i-client" label={labels.client} error={err("clientId")}>
+      <Field optionalLabel={labels.optional} id="i-client" label={labels.client} error={err("clientId")}>
         <select id="i-client" name="clientId" defaultValue={clientId} onChange={(e) => setClientId(e.target.value)} className={`${control} h-12`}>
           {clients.map((c) => (
             <option key={c.value} value={c.value}>
@@ -113,7 +130,7 @@ export function InvoiceForm({
         </select>
       </Field>
 
-      <Field id="i-eng" label={labels.engagement} optional error={err("engagementId")}>
+      <Field optionalLabel={labels.optional} id="i-eng" label={labels.engagement} optional error={err("engagementId")}>
         <select
           id="i-eng"
           name="engagementId"
@@ -139,7 +156,7 @@ export function InvoiceForm({
       </Field>
 
       {cycles.length > 0 && (
-        <Field id="i-cycle" label={labels.cycle} optional error={err("renewalCycleId")}>
+        <Field optionalLabel={labels.optional} id="i-cycle" label={labels.cycle} optional error={err("renewalCycleId")}>
           <select id="i-cycle" name="renewalCycleId" defaultValue={v("renewalCycleId")} className={`${control} h-12`}>
             <option value="">—</option>
             {cycles.map((c) => (
@@ -152,16 +169,16 @@ export function InvoiceForm({
       )}
 
       <div className="grid grid-cols-3 gap-3">
-        <Field id="i-cur" label={labels.currency}>
+        <Field optionalLabel={labels.optional} id="i-cur" label={labels.currency}>
           <select id="i-cur" name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${control} h-12 px-3`}>
             <option value="EGP">EGP</option>
             <option value="USD">USD</option>
           </select>
         </Field>
-        <Field id="i-issued" label={labels.issuedAt} error={err("issuedAt")}>
+        <Field optionalLabel={labels.optional} id="i-issued" label={labels.issuedAt} error={err("issuedAt")}>
           <input id="i-issued" name="issuedAt" type="date" defaultValue={v("issuedAt")} className={`${control} h-12 px-3`} />
         </Field>
-        <Field id="i-due" label={labels.dueAt} error={err("dueAt")}>
+        <Field optionalLabel={labels.optional} id="i-due" label={labels.dueAt} error={err("dueAt")}>
           <input id="i-due" name="dueAt" type="date" defaultValue={v("dueAt")} className={`${control} h-12 px-3`} />
         </Field>
       </div>
@@ -231,7 +248,7 @@ export function InvoiceForm({
         <span className="text-lg font-bold">{money(total)}</span>
       </div>
 
-      <Field id="i-note" label={labels.note} optional>
+      <Field optionalLabel={labels.optional} id="i-note" label={labels.note} optional>
         <textarea id="i-note" name="note" rows={3} defaultValue={v("note")} dir="auto" className={`${control} py-3`} />
       </Field>
 

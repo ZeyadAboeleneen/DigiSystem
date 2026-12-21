@@ -19,18 +19,18 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 | 0 — skeleton (Next.js, Prisma, login by email code, PWA, English/Arabic) | Done |
 | 1 — clients, engagements, servers, assets, renewals | Done |
 | 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done, except the 2026 data import |
-| 3 — alerts and documents | **In progress** on branch `wip/phase3` (see the log) |
-| 4 — DIVO and price suggestions | Not started |
+| 3 — alerts and documents | Built, builds clean. **Not yet tested against a database or on the phone** (see below) |
+| 4 — DIVO and price suggestions | **Next** |
 | Deployment to the server | **Last**, after everything else. Do not deploy before that. |
 
 ### Next steps, in order
 
-1. **Phase 3 — alerts and documents**
-   - Daily job: mark cycles due or overdue, and create notifications for renewals 30, 14, 7 and 1 days out (spec §8).
-   - Web Push to the installed PWA, plus a notifications list in the app (spec §4.15).
-   - Invoices (`DGV-YYYY-NNNN`, with due dates) and receipts, as PDF (spec §4.12).
-   - Contracts from templates, DigiSpace license contract first: generate, mark signed, store against the client.
-   - Done when: a renewal notification arrives on the phone 30 days out, and a contract can be generated, signed and stored.
+1. **Test Phase 3 on a real database** (whoever has Postgres set up):
+   - `npx prisma migrate deploy`, `npm run db:generate`, `npm run db:seed` (the seed adds the starter DigiSpace template).
+   - Add `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` to `.env` (`npx web-push generate-vapid-keys`).
+   - Try: a renewal due in 30 days → Notifications → "Check now" shows it. Make an invoice, open its PDF, record a payment toward it → it turns Paid. Make a contract from the template, open the PDF, upload a signed photo.
+   - Push on the phone can only be tested after deployment (needs HTTPS + the installed PWA).
+   - **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text; the original wasn't on Rawan's machine.
 2. **Phase 4 — DIVO**: chat page with a read-only tool layer over the data, and price suggestions that only show with 3 or more comparable past jobs (spec §4.13, §4.14).
 3. **Passkeys** (Face ID login after the email code).
 4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
@@ -59,6 +59,15 @@ You need Node 22.12 or newer (this machine uses 22.14) and PostgreSQL (any recen
 
 Checks before pushing: `npm run typecheck`. Before a big push, also `npm run build`.
 
+## Phase 3 map (where things are)
+
+- Daily check: `src/lib/daily-job.ts`. Started by `src/instrumentation.ts` every 15 min → `POST /api/cron/daily` (bearer secret, `src/lib/cron.ts`), which runs once per Cairo day from 09:00. "Check now" on the Notifications page runs it by hand.
+- Notification text is written at read time in the reader's language: `src/lib/notify-text.ts`. Push: `src/lib/push.ts`, `public/sw.js`, `src/components/push-toggle.tsx`.
+- PDFs: `src/lib/pdf.ts` (Playwright + an installed Chrome/Edge/Chromium, fonts embedded from `@fontsource`). With no browser it serves a printable HTML page instead. Invoice/receipt layouts: `src/lib/documents.ts`. Routes: `/api/pdf/invoice|receipt|contract/[id]`.
+- Invoices: `src/lib/invoices.ts` (numbering with an advisory lock, paid status from linked payments), actions in `src/lib/doc-actions.ts`, pages under `/invoices`.
+- Contracts: blanks are `{{key}}` or `{{key|Label}}` (`src/lib/contracts.ts`). The filled text is frozen on the contract. Files live in `STORAGE_DIR`, served only through `/api/files/...` behind the login.
+- For deployment: the Docker image needs Chromium (`CHROMIUM_PATH`) and a volume for `STORAGE_DIR`.
+
 ## Gotchas
 
 - **This Next.js is version 16.** `proxy.ts` replaces middleware, `params` and `searchParams` are Promises, and the docs are in `node_modules/next/dist/docs/`. Read them before guessing (see [AGENTS.md](AGENTS.md)).
@@ -85,6 +94,7 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
 
+- 2026-12-21 · Rawan (with Claude) · Phase 3 finished in code: translations (en + ar), invoice screens (list, new, edit, detail, void with undo), contract screens (pick template, fill blanks, PDF, mark sent, upload signed copy), contract templates in Settings, a "Papers" tab on each client, links from Money and Settings. Typecheck and `next build` pass; the Arabic contract PDF was rendered and checked. Not yet run against a database (no Postgres credentials on this machine).
 - 2026-12-21 · Rawan (with Claude) · **Phase 3 half done, on branch `wip/phase3` (not main, it does not typecheck yet).** Done: migration `20261222090000_phase3_alerts_documents`, daily job (`src/lib/daily-job.ts`, run by `src/instrumentation.ts` → `/api/cron/daily` at 09:00 Cairo), notifications page + home bell, Web Push (`src/lib/push.ts`, `public/sw.js`, `push-toggle.tsx`; needs VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in .env, make them with `npx web-push generate-vapid-keys`), PDF engine (`src/lib/pdf.ts`, Playwright + local Chrome/Edge or CHROMIUM_PATH), invoice/receipt HTML (`src/lib/documents.ts`), PDF routes, invoice + contract server actions (`src/lib/doc-actions.ts`), storage (`STORAGE_DIR`), contract templates lib and a **starter** DigiSpace template (`src/lib/contract-template-digispace.ts`, the real contract text was not found, replace it). Left: the i18n keys (en + ar) for `notifications`, `invoices`, `receipts`, `money.payment.fields.invoice`, new `errors` keys; pages `/invoices`, `/invoices/new`, `/invoices/[id]`, `/contracts/new`, `/contracts/[id]`, `/settings/templates`; a Documents tab on the client page; links from Money and Settings; then typecheck, test against a DB, merge to main. Not tested against a database yet (no .env on this machine).
 - 2026-12-21 · Zeyad (with Claude) · Added this handover file and the pull/handover/push routine. Phase 3 has not started.
 - 2026-12-21 · Zeyad (with Claude) · Phase 2 money finished, tested by hand (two months closed and checked to the pound), pushed as `5096068`. Spec updated to v1.2.
