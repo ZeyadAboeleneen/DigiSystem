@@ -103,7 +103,7 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
             alt={labels.title}
             width={148}
             height={148}
-            className={`divo-float h-[148px] w-[148px] shrink-0 transition-opacity duration-150 ${fade ? "opacity-0" : "opacity-100"}`}
+            className={`divo-float h-[148px] w-[148px] shrink-0 rounded-2xl transition-opacity duration-150 ${fade ? "opacity-0" : "opacity-100"}`}
           />
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-extrabold">{labels.title}</h1>

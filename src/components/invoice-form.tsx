@@ -90,7 +90,7 @@ export function InvoiceForm({
   labels: InvoiceFormLabels;
   clients: Opt[];
   engagements: (Opt & { clientId: string; price?: string; currency?: string })[];
-  cycles: Opt[];
+  cycles: (Opt & { clientId?: string | null })[];
   defaults: { [key: string]: string | Line[] | undefined; lines?: Line[] };
   cancelHref: string;
   lang: "en" | "ar";
@@ -114,6 +114,8 @@ export function InvoiceForm({
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const err = (k: string) => state.errors?.[k];
   const clientEngagements = engagements.filter((e) => !clientId || e.clientId === clientId);
+  // A renewal belongs to one client; keep the one already chosen even if it doesn't match.
+  const clientCycles = cycles.filter((c) => !clientId || !c.clientId || c.clientId === clientId || c.value === v("renewalCycleId"));
 
 
   return (
@@ -155,11 +157,11 @@ export function InvoiceForm({
         </select>
       </Field>
 
-      {cycles.length > 0 && (
+      {clientCycles.length > 0 && (
         <Field optionalLabel={labels.optional} id="i-cycle" label={labels.cycle} optional error={err("renewalCycleId")}>
-          <select id="i-cycle" name="renewalCycleId" defaultValue={v("renewalCycleId")} className={`${control} h-12`}>
+          <select id="i-cycle" name="renewalCycleId" key={clientId} defaultValue={v("renewalCycleId")} className={`${control} h-12`}>
             <option value="">—</option>
-            {cycles.map((c) => (
+            {clientCycles.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>

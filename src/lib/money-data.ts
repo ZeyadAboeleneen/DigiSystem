@@ -33,16 +33,17 @@ export async function engagementOptions(clientId?: string): Promise<Opt[]> {
 }
 
 /** Cycles still open (or the one being edited), labelled "Domain x — 31 Dec 2026". */
-export async function cycleOptions(lang: Lang, include?: string | null): Promise<Opt[]> {
+/** Open renewal cycles we charge for, with the client each belongs to (so forms can filter by client). */
+export async function cycleOptions(lang: Lang, include?: string | null): Promise<(Opt & { clientId: string | null })[]> {
   const rows = await db.renewalCycle.findMany({
     where: {
       OR: [{ status: { in: ["upcoming", "due", "paid_cost", "collected"] }, renewal: { renewedBy: "digitiva" } }, ...(include ? [{ id: include }] : [])],
     },
-    include: { renewal: { select: { name: true } } },
+    include: { renewal: { select: { name: true, clientId: true } } },
     orderBy: { dueAt: "asc" },
     take: 200,
   });
-  return rows.map((c) => ({ value: c.id, label: `${c.renewal.name} — ${formatDate(c.dueAt, lang)}` }));
+  return rows.map((c) => ({ value: c.id, label: `${c.renewal.name} — ${formatDate(c.dueAt, lang)}`, clientId: c.renewal.clientId }));
 }
 
 export async function serverOptions(): Promise<Opt[]> {

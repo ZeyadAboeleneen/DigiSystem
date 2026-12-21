@@ -19,23 +19,15 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 | 0 — skeleton (Next.js, Prisma, login by email code, PWA, English/Arabic) | Done |
 | 1 — clients, engagements, servers, assets, renewals | Done |
 | 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done, except the 2026 data import |
-| 3 — alerts and documents | Built, builds clean. **Not yet tested against a database or on the phone** (see below) |
-| 4 — DIVO and price suggestions | Built, builds clean. **Not yet tested against a database or with a real API key** (see below) |
+| 3 — alerts and documents | Done and tested on a local database (2026-12-21). Push on the phone waits for deployment |
+| 4 — DIVO and price suggestions | Done; tools and price hints tested on a local database. **The chat itself not yet tried with a real API key** |
 | Passkeys (Face ID sign-in) | Built. Works only on `APP_URL`'s domain over HTTPS (or localhost); real Face ID test after deployment |
 | Deployment to the server | **Last**, after everything else. Do not deploy before that. |
 
 ### Next steps, in order
 
-1. **Test Phase 3 on a real database** (whoever has Postgres set up):
-   - `npx prisma migrate deploy`, `npm run db:generate`, `npm run db:seed` (the seed adds the starter DigiSpace template).
-   - Add `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` to `.env` (`npx web-push generate-vapid-keys`).
-   - Try: a renewal due in 30 days → Notifications → "Check now" shows it. Make an invoice, open its PDF, record a payment toward it → it turns Paid. Make a contract from the template, open the PDF, upload a signed photo.
-   - Push on the phone can only be tested after deployment (needs HTTPS + the installed PWA).
-   - **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text; the original wasn't on Rawan's machine.
-2. **Test Phase 4** (same database):
-   - Put `ANTHROPIC_API_KEY` in `.env` (server only). Without it the DIVO page says it isn't connected.
-   - Ask DIVO «معانا كام» and «إيه اللي بيتجدد الشهر الجاي» and check the answers against Home and Renewals (this is the spec §12 "done" test).
-   - New job on a client: pick type, size and currency. With fewer than 3 sold jobs of that exact kind it says "not enough data"; with 3 or more it shows median, range, most recent, and the usual renewal when 3 renewals agree.
+1. **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text. While there, note that every blank is required, including "additional terms"; put "لا يوجد" when there are none.
+2. **Try DIVO with a real key:** put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
 3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
 4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
 5. **Deployment, last:** Docker Compose behind the server's existing nginx, the subdomain, SMTP for login codes, the partners' real emails, backups.
@@ -84,6 +76,11 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 - Screens: "Sign in with Face ID" on the login page, a one-time "Use Face ID next time?" card on Home (per device, remembered in localStorage), and Settings → Face ID & passkeys to add or remove devices. All in `src/components/passkey-buttons.tsx`.
 - Checked here: the login button, the server challenge and the cancel path. Not checked: registering and signing in for real (needs a database).
 
+## Testing on a throwaway local database (no credentials needed)
+
+If Postgres is installed but you don't know its password, start a private one in a temp folder:
+`initdb -D <tmp>/pgdata -U digitiva -A trust`, then `pg_ctl -D <tmp>/pgdata -o "-p 55432" start`, `psql -h 127.0.0.1 -p 55432 -U digitiva -d postgres -c "create database digitiva_os"`, and set `DATABASE_URL="postgresql://digitiva@127.0.0.1:55432/digitiva_os"` in `.env`. Stop it with `pg_ctl -D <tmp>/pgdata stop` and delete the folder when done.
+
 ## Gotchas
 
 - **This Next.js is version 16.** `proxy.ts` replaces middleware, `params` and `searchParams` are Promises, and the docs are in `node_modules/next/dist/docs/`. Read them before guessing (see [AGENTS.md](AGENTS.md)).
@@ -109,6 +106,8 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-21 · Rawan (with Claude) · Tested Phases 3–4 and part of passkeys on a throwaway local database with test data: daily check (4 correct alerts, no duplicates on re-run), invoice create/edit/PDF (en + ar)/payment → Paid, receipt PDF, contract from template → PDF (typed HTML escaped) → signed upload (private without login), price hints (median/range/latest/renewal; "not enough data" under 3; cancelled jobs ignored), every DIVO tool against hand-checked numbers, DIVO's "not connected" message, code login. Fixed: DIVO images were blocked by the login proxy (`divo/` now excluded), the invoice form listed every client's renewals (now only the chosen client's). Not tested: a real DIVO chat (no API key), adding a passkey (needs a real device prompt).
 
 - 2026-12-21 · Rawan (with Claude) · Passkeys: Face ID sign-in on the login page, offer on Home after a code login, Settings → Face ID & passkeys (add/remove). Typecheck and `next build` pass; login button and challenge checked in the browser. Full add/sign-in not tested (no database here).
 

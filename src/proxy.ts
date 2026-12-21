@@ -20,6 +20,6 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Everything except static assets and PWA files.
   matcher: [
-    "/((?!_next/static|_next/image|icons/|brand/|fonts/|favicon|icon|apple-icon|manifest.webmanifest|robots.txt|sw.js|offline.html).*)",
+    "/((?!_next/static|_next/image|icons/|brand/|divo/|fonts/|favicon|icon|apple-icon|manifest.webmanifest|robots.txt|sw.js|offline.html).*)",
   ],
 };
