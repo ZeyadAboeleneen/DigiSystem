@@ -1,0 +1,73 @@
+# Deploying Digitiva OS
+
+**Not yet.** Deployment comes last, after the 2026 import (see HANDOVER.md). This is the runbook for that day.
+It needs two answers first (spec §15 Q4): the **subdomain**, and the **SMTP sender** for login codes.
+
+What runs: two containers (the app and its own Postgres 16) from `deploy/docker-compose.yml`, behind the
+server's existing nginx as one new server block. Nothing else on the server changes. The app is reachable
+only through nginx (`127.0.0.1:3100`); the database has no port on the host at all.
+
+## Rules on the server
+
+- **Look before changing anything.** First pass is read-only: `nginx -v`, `ls /etc/nginx/sites-enabled`,
+  `docker --version`, `ss -tlnp` (is 3100 free?), `df -h`, `timedatectl`.
+- **Never retry SSH in a loop.** fail2ban bans the IP quickly. If a login fails, stop and check the key.
+- Install nothing on the host except Docker (and rclone for off-server backups) if missing.
+
+## 1. Get the code and the secrets onto the server
+
+```sh
+sudo mkdir -p /opt/digitiva-os && sudo chown "$USER" /opt/digitiva-os
+git clone <repo> /opt/digitiva-os && cd /opt/digitiva-os
+cp .env.example .env && chmod 600 .env
+```
+
+Fill in `.env`:
+
+| Key | Value |
+|---|---|
+| `POSTGRES_PASSWORD` | `openssl rand -hex 24` (hex only, it goes into a URL) |
+| `APP_PORT` | `3100`, or another free port (then change the nginx block too) |
+| `PARTNERS` | the three partners' **real** emails |
+| `AUTH_SECRET` | `openssl rand -hex 32` |
+| `APP_URL` | `https://<subdomain>` exactly. Passkeys break if this is wrong |
+| `SMTP_*`, `MAIL_FROM` | the sender for login codes |
+| `VAPID_*` | `npx web-push generate-vapid-keys` (once; changing them drops every phone's push) |
+| `ANTHROPIC_API_KEY` | for DIVO; leave empty and DIVO says it isn't connected |
+| `DATABASE_URL`, `STORAGE_DIR`, `CHROMIUM_PATH` | leave; Compose sets them |
+
+## 2. Start it
+
+```sh
+docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
+docker compose -f deploy/docker-compose.yml --env-file .env ps          # app "healthy", migrate "exited (0)"
+docker compose -f deploy/docker-compose.yml --env-file .env logs migrate # migrations applied, "seeded: 3 partners"
+curl -sI http://127.0.0.1:3100/login | head -1                           # 200
+```
+
+## 3. nginx and HTTPS
+
+Follow the four steps at the top of `deploy/nginx-digitiva-os.conf` (subdomain, copy, certbot, `nginx -t`
+then reload). If `nginx -t` fails, do not reload: fix or remove the new file only.
+
+## 4. Backups (before any real data goes in)
+
+1. Off-server storage: `rclone config` to add a remote (Backblaze B2, Google Drive, …).
+2. Root's crontab: `30 3 * * * cd /opt/digitiva-os && OFFSITE=<remote:path> sh deploy/backup.sh >> /var/log/digitiva-os-backup.log 2>&1`
+3. Run it once by hand and check that the files arrive off-server.
+4. **Test a restore once** (spec §9): `sh deploy/restore.sh <db_….dump> <storage_….tar.gz>`, then sign in and check Home.
+5. Keep a copy of `.env` somewhere else again (a password manager): it is not in the backups on purpose.
+
+## 5. Check on the phone
+
+Sign in with the email code → accept Face ID on Home → sign out → sign in with Face ID. Turn on
+notifications in Settings and press "Check now" in Notifications. Make an invoice PDF. Ask DIVO «معانا كام».
+
+## Updating later
+
+```sh
+cd /opt/digitiva-os && git pull origin main
+docker compose -f deploy/docker-compose.yml --env-file .env up -d --build   # migrations run first, automatically
+```
+
+Never reset the database to get past a migration problem. Stop, read the `migrate` logs, and fix the migration.

@@ -44,7 +44,7 @@ async function clientIp() {
   return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
 }
 
-export type RequestCodeResult = { ok: true } | { ok: false; reason: "rate_limited" };
+export type RequestCodeResult = { ok: true } | { ok: false; reason: "rate_limited" | "mail_failed" };
 
 /**
  * Sends a code if the email belongs to an active partner.
@@ -76,7 +76,15 @@ export async function requestLoginCode(rawEmail: string): Promise<RequestCodeRes
       expiresAt: new Date(Date.now() + CODE_TTL_MS),
     },
   });
-  if (active) await sendLoginCode(email, code);
+  if (active) {
+    try {
+      await sendLoginCode(email, code);
+    } catch (err) {
+      // SMTP missing or down: say so on the page instead of crashing it. The details go to the server log.
+      console.error("[auth] could not send the login code:", err);
+      return { ok: false, reason: "mail_failed" };
+    }
+  }
   return { ok: true };
 }
 

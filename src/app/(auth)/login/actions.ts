@@ -18,7 +18,7 @@ export async function sendCode(_prev: LoginState, form: FormData): Promise<Login
   if (!parsed.success) return { step: "email", email: raw, error: t.errEmail };
 
   const result = await requestLoginCode(parsed.data);
-  if (!result.ok) return { step: "email", email: parsed.data, error: t.errRate };
+  if (!result.ok) return { step: "email", email: parsed.data, error: result.reason === "mail_failed" ? t.errMail : t.errRate };
   return { step: "code", email: parsed.data };
 }
 

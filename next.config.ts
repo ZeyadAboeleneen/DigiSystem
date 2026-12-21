@@ -16,7 +16,12 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "16mb" } },
   // The PDF renderer reads the brand fonts from disk at run time; keep them in the standalone build.
   outputFileTracingIncludes: {
-    "/*": ["./node_modules/@fontsource/cairo/files/*-normal.woff2", "./node_modules/@fontsource/poppins/files/poppins-latin-*-normal.woff2"],
+    "/*": [
+      "./node_modules/@fontsource/cairo/files/*-normal.woff2",
+      "./node_modules/@fontsource/poppins/files/poppins-latin-*-normal.woff2",
+      // playwright-core reads files (browsers.json, …) the tracer can't see; without them every PDF fails.
+      "./node_modules/playwright-core/**/*",
+    ],
   },
   serverExternalPackages: ["playwright-core", "web-push"],
   async headers() {

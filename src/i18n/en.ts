@@ -41,6 +41,7 @@ export const en = {
     errEmail: "Enter a valid email, like name@gmail.com",
     errCodeFormat: "The code is 6 digits",
     errRate: "Too many codes requested. Wait 15 minutes and try again.",
+    errMail: "The email couldn't be sent right now. Try again in a few minutes.",
     errExpired: "That code has expired. Request a new one.",
     errTooMany: "Too many wrong attempts. Request a new code.",
     errInvalid: "That code isn't right.",

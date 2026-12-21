@@ -30,7 +30,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 2. **Try DIVO with a real key:** put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
 3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
 4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
-5. **Deployment, last:** Docker Compose behind the server's existing nginx, the subdomain, SMTP for login codes, the partners' real emails, backups.
+5. **Deployment, last:** the files are ready in `deploy/` (Dockerfile, Compose, nginx block, backup and restore scripts); follow [deploy/DEPLOY.md](deploy/DEPLOY.md). Still needs the subdomain and the SMTP sender. The Docker image itself has not been built yet (no Docker on the machine that wrote it): the first `docker compose … up --build` on the server is its first build, so read its output.
 
 ### Small known gaps (not blocking)
 
@@ -104,6 +104,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-21 · Rawan (with Claude) · Deployment files in `deploy/` + `.dockerignore` (nothing deployed). Ran the production build (`next build` standalone, `NODE_ENV=production`) on a throwaway database with a local mail catcher: sign-in by emailed code, all main screens, invoice PDF. Fixed two production-only bugs found that way: PDFs silently came back as web pages (playwright-core files missing from the standalone bundle; now included in `next.config.ts`), and a missing or failing mail server crashed the sign-in page (now shows "the email couldn't be sent"). Not tested: building the Docker image itself.
 
 - 2026-12-21 · Rawan (with Claude) · Shares screen (Money → Partners → Shares): treasury % and partner weights, changed from a chosen month that isn't closed; old weight rows are closed and new ones opened, never edited; audited. Home's close reminder now points to the oldest open month with money in it. Tested on a throwaway database (split from January applied, December untouched, bad input refused). Not tested: the "month is closed" refusal on this screen.
 

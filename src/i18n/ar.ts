@@ -41,6 +41,7 @@ export const ar: Dict = {
     errEmail: "اكتب إيميل صحيح، زي name@gmail.com",
     errCodeFormat: "الكود 6 أرقام",
     errRate: "طلبت أكواد كتير. استنى ربع ساعة وجرّب تاني.",
+    errMail: "الإيميل مااتبعتش دلوقتي. جرّب تاني كمان شوية.",
     errExpired: "الكود انتهى. اطلب كود جديد.",
     errTooMany: "محاولات كتير غلط. اطلب كود جديد.",
     errInvalid: "الكود مش صح.",
