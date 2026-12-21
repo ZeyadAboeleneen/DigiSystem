@@ -81,3 +81,13 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* DIVO floats gently (4px); still for anyone who asks for less motion. */
+@keyframes divo-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.divo-float { animation: divo-float 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .divo-float { animation: none; }
+}

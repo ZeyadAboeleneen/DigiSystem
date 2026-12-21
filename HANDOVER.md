@@ -20,7 +20,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 | 1 — clients, engagements, servers, assets, renewals | Done |
 | 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done, except the 2026 data import |
 | 3 — alerts and documents | Built, builds clean. **Not yet tested against a database or on the phone** (see below) |
-| 4 — DIVO and price suggestions | **Next** |
+| 4 — DIVO and price suggestions | Built, builds clean. **Not yet tested against a database or with a real API key** (see below) |
 | Deployment to the server | **Last**, after everything else. Do not deploy before that. |
 
 ### Next steps, in order
@@ -31,7 +31,10 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
    - Try: a renewal due in 30 days → Notifications → "Check now" shows it. Make an invoice, open its PDF, record a payment toward it → it turns Paid. Make a contract from the template, open the PDF, upload a signed photo.
    - Push on the phone can only be tested after deployment (needs HTTPS + the installed PWA).
    - **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text; the original wasn't on Rawan's machine.
-2. **Phase 4 — DIVO**: chat page with a read-only tool layer over the data, and price suggestions that only show with 3 or more comparable past jobs (spec §4.13, §4.14).
+2. **Test Phase 4** (same database):
+   - Put `ANTHROPIC_API_KEY` in `.env` (server only). Without it the DIVO page says it isn't connected.
+   - Ask DIVO «معانا كام» and «إيه اللي بيتجدد الشهر الجاي» and check the answers against Home and Renewals (this is the spec §12 "done" test).
+   - New job on a client: pick type, size and currency. With fewer than 3 sold jobs of that exact kind it says "not enough data"; with 3 or more it shows median, range, most recent, and the usual renewal when 3 renewals agree.
 3. **Passkeys** (Face ID login after the email code).
 4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
 5. **Deployment, last:** Docker Compose behind the server's existing nginx, the subdomain, SMTP for login codes, the partners' real emails, backups.
@@ -68,6 +71,12 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 - Contracts: blanks are `{{key}}` or `{{key|Label}}` (`src/lib/contracts.ts`). The filled text is frozen on the contract. Files live in `STORAGE_DIR`, served only through `/api/files/...` behind the login.
 - For deployment: the Docker image needs Chromium (`CHROMIUM_PATH`) and a volume for `STORAGE_DIR`.
 
+## Phase 4 map
+
+- Price suggestions: `src/lib/prices.ts` (sold jobs only, same type + size + currency, at least 3, no FX conversion, no interpolation). Shown on the new-job form through `SmartForm`'s `insight` slot and `src/components/price-hint.tsx`.
+- DIVO: tools in `src/lib/divo-tools.ts` (read-only: cash, month, renewals due, who owes, find client, servers, price suggestion). The loop is `src/lib/divo.ts` (server action, `claude-opus-5-5` or `DIVO_MODEL`, server-side refusal fallback on, max 8 tool rounds). The page is `src/components/divo-chat.tsx`; faces are in `public/divo/` (from the DIVO folder's `web/`). The reply starts with a `[[mood:...]]` tag that picks the face and is removed before showing.
+- History between questions is sent as plain text only (no thinking blocks), kept in the browser tab's sessionStorage, last 20 turns.
+
 ## Gotchas
 
 - **This Next.js is version 16.** `proxy.ts` replaces middleware, `params` and `searchParams` are Promises, and the docs are in `node_modules/next/dist/docs/`. Read them before guessing (see [AGENTS.md](AGENTS.md)).
@@ -93,6 +102,8 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-21 · Rawan (with Claude) · Phase 4 built: price suggestions on the new-job form (3+ comparables or "not enough data"), DIVO chat page with read-only tools over the live data, moods and suggested questions, «Ask DIVO» button on Home, `ANTHROPIC_API_KEY` in `.env.example`, `@anthropic-ai/sdk` added. Typecheck and `next build` pass. Not run against a database or the real API yet (no Postgres credentials or API key on this machine).
 
 - 2026-12-21 · Rawan (with Claude) · Phase 3 finished in code: translations (en + ar), invoice screens (list, new, edit, detail, void with undo), contract screens (pick template, fill blanks, PDF, mark sent, upload signed copy), contract templates in Settings, a "Papers" tab on each client, links from Money and Settings. Typecheck and `next build` pass; the Arabic contract PDF was rendered and checked. Not yet run against a database (no Postgres credentials on this machine).
 - 2026-12-21 · Rawan (with Claude) · **Phase 3 half done, on branch `wip/phase3` (not main, it does not typecheck yet).** Done: migration `20261222090000_phase3_alerts_documents`, daily job (`src/lib/daily-job.ts`, run by `src/instrumentation.ts` → `/api/cron/daily` at 09:00 Cairo), notifications page + home bell, Web Push (`src/lib/push.ts`, `public/sw.js`, `push-toggle.tsx`; needs VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in .env, make them with `npx web-push generate-vapid-keys`), PDF engine (`src/lib/pdf.ts`, Playwright + local Chrome/Edge or CHROMIUM_PATH), invoice/receipt HTML (`src/lib/documents.ts`), PDF routes, invoice + contract server actions (`src/lib/doc-actions.ts`), storage (`STORAGE_DIR`), contract templates lib and a **starter** DigiSpace template (`src/lib/contract-template-digispace.ts`, the real contract text was not found, replace it). Left: the i18n keys (en + ar) for `notifications`, `invoices`, `receipts`, `money.payment.fields.invoice`, new `errors` keys; pages `/invoices`, `/invoices/new`, `/invoices/[id]`, `/contracts/new`, `/contracts/[id]`, `/settings/templates`; a Documents tab on the client page; links from Money and Settings; then typecheck, test against a DB, merge to main. Not tested against a database yet (no .env on this machine).

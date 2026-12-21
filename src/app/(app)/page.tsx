@@ -63,7 +63,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </header>
 
-      <p className="text-sm text-muted">{fmt(h.hello, { name: partner.name })}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted">{fmt(h.hello, { name: partner.name })}</p>
+        <Link
+          href="/divo"
+          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-blue/50 bg-blue/10 ps-1 pe-4 text-sm font-bold"
+        >
+          <Image src="/divo/head.webp" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
+          {t.divo.ask}
+        </Link>
+      </div>
 
       <section
         aria-labelledby="cash-title"

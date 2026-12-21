@@ -1,21 +1,31 @@
 import type { Metadata } from "next";
-import { Card, Empty, PageHeader } from "@/components/ui";
-import { getDict } from "@/lib/i18n";
+import { DivoChat } from "@/components/divo-chat";
+import { getDict, getI18n } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getDict()).divo.title };
 }
 
+// DIVO's page (spec §4.14): full screen, read-only answers from the live database.
 export default async function Page() {
-  const t = (await getDict()).divo;
+  const { t, dir } = await getI18n();
+  const d = t.divo;
   return (
-    <>
-      <PageHeader title={t.title} subtitle={t.subtitle} />
-      <div className="px-5">
-        <Card>
-          <Empty title={t.empty} hint={t.emptyHint} />
-        </Card>
-      </div>
-    </>
+    <DivoChat
+      dir={dir}
+      labels={{
+        title: d.title,
+        tagline: d.tagline,
+        ready: d.ready,
+        thinking: d.thinking,
+        readOnly: d.readOnly,
+        hello: d.hello,
+        placeholder: d.placeholder,
+        send: d.send,
+        clear: d.clear,
+        chips: d.chips,
+        errors: d.errors,
+      }}
+    />
   );
 }

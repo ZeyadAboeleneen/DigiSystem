@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { Fragment, type ReactNode, useActionState, useState } from "react";
 
 // One form component for every create/edit screen (spec §7.2):
 // optional fields are marked, format hints come first, fields validate inline on blur,
@@ -26,6 +26,12 @@ export type FieldDef = {
   /** Height of a textarea, in lines. */
   rows?: number;
 };
+
+/**
+ * Server-rendered notes shown under one field, picked by the current values of watched selects
+ * (like past prices for the chosen type and size). items is keyed by the watched values joined with "|".
+ */
+export type FormInsight = { after: string; watch: string[]; items: Record<string, ReactNode> };
 
 export type FormLabels = {
   optional: string;
@@ -65,12 +71,14 @@ export function SmartForm({
   submitLabel,
   labels,
   cancelHref,
+  insight,
 }: {
   action: (prev: FormState, data: FormData) => Promise<FormState>;
   fields: FieldDef[];
   submitLabel: string;
   labels: FormLabels;
   cancelHref?: string;
+  insight?: FormInsight;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
@@ -125,8 +133,11 @@ export function SmartForm({
             dir: f.ltr ? ("ltr" as const) : undefined,
           };
 
+          const note = insight?.after === f.name ? insight.items[insight.watch.map((w) => watched[w] ?? "").join("|")] : null;
+
           return (
-            <div key={`${f.name}-${valueOf(f)}`} className={f.half ? "col-span-1" : "col-span-2"}>
+            <Fragment key={`${f.name}-${valueOf(f)}`}>
+            <div className={f.half ? "col-span-1" : "col-span-2"}>
               <label htmlFor={id} className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold">
                 {f.label}
                 {f.optional && <span className="text-xs font-normal text-muted">({labels.optional})</span>}
@@ -175,6 +186,8 @@ export function SmartForm({
                 </p>
               )}
             </div>
+            {note && <div className="col-span-2" aria-live="polite">{note}</div>}
+            </Fragment>
           );
         })}
       </div>

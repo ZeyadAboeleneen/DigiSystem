@@ -49,12 +49,12 @@ export function clientFields(t: Dict, rec?: Rec): FieldDef[] {
 export function engagementFields(t: Dict, rec?: Rec): FieldDef[] {
   const f = t.engagements.fields;
   return [
-    { name: "type", label: f.type, type: "select", options: opts(ENGAGEMENT_TYPES, t.enums.engagementType), defaultValue: str(rec?.type ?? "website") },
+    { name: "type", label: f.type, type: "select", options: opts(ENGAGEMENT_TYPES, t.enums.engagementType), half: true, defaultValue: str(rec?.type ?? "website") },
+    { name: "size", label: f.size, type: "select", optional: true, options: opts(ENGAGEMENT_SIZES, t.enums.engagementSize), half: true, defaultValue: str(rec?.size) },
     { name: "title", label: f.title, type: "text", hint: f.titleHint, defaultValue: str(rec?.title) },
     { name: "price", label: f.price, type: "money", placeholder: "1500", half: true, defaultValue: str(rec?.price) },
     { name: "currency", label: f.currency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, defaultValue: str(rec?.currency ?? "EGP") },
     { name: "status", label: f.status, type: "select", options: opts(ENGAGEMENT_STATUS, t.enums.engagementStatus), half: true, defaultValue: str(rec?.status ?? "in_progress") },
-    { name: "size", label: f.size, type: "select", optional: true, options: opts(ENGAGEMENT_SIZES, t.enums.engagementSize), half: true, defaultValue: str(rec?.size) },
     { name: "occurredOn", label: f.occurredOn, type: "date", half: true, defaultValue: str(rec?.occurredOn ?? todayCairo()) },
     { name: "deliveredAt", label: f.deliveredAt, type: "date", optional: true, half: true, defaultValue: str(rec?.deliveredAt) },
     { name: "scopeNotes", label: f.scopeNotes, type: "textarea", optional: true, hint: f.scopeHint, defaultValue: str(rec?.scopeNotes) },
