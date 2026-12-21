@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bell, Receipt, RefreshCw, Settings, Zap } from "lucide-react";
 import { db } from "@/lib/db";
 import { Amount } from "@/components/money";
+import { PasskeyOffer } from "@/components/passkey-buttons";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
 import { Card, Empty, Notice, SectionTitle } from "@/components/ui";
@@ -73,6 +74,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           {t.divo.ask}
         </Link>
       </div>
+
+      <PasskeyOffer
+        labels={{
+          offerTitle: t.passkeys.offerTitle,
+          offerText: t.passkeys.offerText,
+          turnOn: t.passkeys.turnOn,
+          notNow: t.passkeys.notNow,
+          added: t.passkeys.added,
+          addFailed: t.passkeys.addFailed,
+          adding: t.passkeys.adding,
+        }}
+      />
 
       <section
         aria-labelledby="cash-title"

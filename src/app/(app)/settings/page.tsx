@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bell, Check, FileSignature, LogOut, Server } from "lucide-react";
+import { Bell, Check, FileSignature, LogOut, ScanFace, Server } from "lucide-react";
 import { Card, RowLink, PageHeader, SectionTitle } from "@/components/ui";
 import { setLanguage } from "@/lib/actions";
 import { requirePartner } from "@/lib/auth";
@@ -77,6 +77,15 @@ export default async function SettingsPage() {
               <span>
                 <span className="block font-semibold">{s.notifications}</span>
                 <span className="block text-xs text-muted">{s.notificationsHint}</span>
+              </span>
+            </span>
+          </RowLink>
+          <RowLink href="/settings/passkeys">
+            <span className="flex items-center gap-3">
+              <ScanFace size={18} aria-hidden className="text-blue-tint" />
+              <span>
+                <span className="block font-semibold">{s.passkeys}</span>
+                <span className="block text-xs text-muted">{s.passkeysHint}</span>
               </span>
             </span>
           </RowLink>

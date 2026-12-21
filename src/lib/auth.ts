@@ -22,6 +22,11 @@ function secret() {
   return s;
 }
 
+/** Signs short-lived values (WebAuthn challenges) with AUTH_SECRET. */
+export function sign(value: string) {
+  return createHmac("sha256", secret()).update(value).digest("base64url");
+}
+
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
@@ -102,7 +107,8 @@ export async function verifyLoginCode(rawEmail: string, code: string): Promise<V
   return { ok: true };
 }
 
-async function createSession(partnerId: string) {
+/** Starts a 90-day session on this device (after an email code or a passkey). */
+export async function createSession(partnerId: string) {
   const token = randomBytes(32).toString("base64url");
   const h = await headers();
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);

@@ -21,6 +21,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 | 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done, except the 2026 data import |
 | 3 — alerts and documents | Built, builds clean. **Not yet tested against a database or on the phone** (see below) |
 | 4 — DIVO and price suggestions | Built, builds clean. **Not yet tested against a database or with a real API key** (see below) |
+| Passkeys (Face ID sign-in) | Built. Works only on `APP_URL`'s domain over HTTPS (or localhost); real Face ID test after deployment |
 | Deployment to the server | **Last**, after everything else. Do not deploy before that. |
 
 ### Next steps, in order
@@ -35,7 +36,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
    - Put `ANTHROPIC_API_KEY` in `.env` (server only). Without it the DIVO page says it isn't connected.
    - Ask DIVO «معانا كام» and «إيه اللي بيتجدد الشهر الجاي» and check the answers against Home and Renewals (this is the spec §12 "done" test).
    - New job on a client: pick type, size and currency. With fewer than 3 sold jobs of that exact kind it says "not enough data"; with 3 or more it shows median, range, most recent, and the usual renewal when 3 renewals agree.
-3. **Passkeys** (Face ID login after the email code).
+3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
 4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
 5. **Deployment, last:** Docker Compose behind the server's existing nginx, the subdomain, SMTP for login codes, the partners' real emails, backups.
 
@@ -77,6 +78,12 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 - DIVO: tools in `src/lib/divo-tools.ts` (read-only: cash, month, renewals due, who owes, find client, servers, price suggestion). The loop is `src/lib/divo.ts` (server action, `claude-opus-5-5` or `DIVO_MODEL`, server-side refusal fallback on, max 8 tool rounds). The page is `src/components/divo-chat.tsx`; faces are in `public/divo/` (from the DIVO folder's `web/`). The reply starts with a `[[mood:...]]` tag that picks the face and is removed before showing.
 - History between questions is sent as plain text only (no thinking blocks), kept in the browser tab's sessionStorage, last 20 turns.
 
+## Passkeys map
+
+- Server: `src/lib/passkeys.ts` (SimpleWebAuthn; the challenge is kept 5 minutes in a signed httpOnly cookie, so no extra table). The relying party is `APP_URL`'s host. Uses the existing `passkeys` table.
+- Screens: "Sign in with Face ID" on the login page, a one-time "Use Face ID next time?" card on Home (per device, remembered in localStorage), and Settings → Face ID & passkeys to add or remove devices. All in `src/components/passkey-buttons.tsx`.
+- Checked here: the login button, the server challenge and the cancel path. Not checked: registering and signing in for real (needs a database).
+
 ## Gotchas
 
 - **This Next.js is version 16.** `proxy.ts` replaces middleware, `params` and `searchParams` are Promises, and the docs are in `node_modules/next/dist/docs/`. Read them before guessing (see [AGENTS.md](AGENTS.md)).
@@ -102,6 +109,8 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-21 · Rawan (with Claude) · Passkeys: Face ID sign-in on the login page, offer on Home after a code login, Settings → Face ID & passkeys (add/remove). Typecheck and `next build` pass; login button and challenge checked in the browser. Full add/sign-in not tested (no database here).
 
 - 2026-12-21 · Rawan (with Claude) · Phase 4 built: price suggestions on the new-job form (3+ comparables or "not enough data"), DIVO chat page with read-only tools over the live data, moods and suggested questions, «Ask DIVO» button on Home, `ANTHROPIC_API_KEY` in `.env.example`, `@anthropic-ai/sdk` added. Typecheck and `next build` pass. Not run against a database or the real API yet (no Postgres credentials or API key on this machine).
 
