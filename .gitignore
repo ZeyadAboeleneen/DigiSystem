@@ -1,0 +1,24 @@
+# deps & builds
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# env & secrets — never committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# backups & dumps (real financial data)
+*.dump
+*.sql.gz
+backups/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+.vercel
