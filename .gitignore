@@ -22,3 +22,9 @@ backups/
 Thumbs.db
 *.log
 .vercel
+
+# real business data — never committed
+*.xlsx
+*.xls
+*.csv
+data/
