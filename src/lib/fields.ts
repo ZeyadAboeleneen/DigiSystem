@@ -152,15 +152,19 @@ export function walletFields(t: Dict, partners: Opt[], rec?: Rec): FieldDef[] {
 
 export function paymentFields(
   t: Dict,
-  c: { clients: Opt[]; engagements: Opt[]; cycles: Opt[]; wallets: WalletOpt[]; back?: string },
+  c: { clients: Opt[]; engagements: Opt[]; cycles: Opt[]; invoices?: Opt[]; wallets: WalletOpt[]; back?: string },
   rec?: Rec,
 ): FieldDef[] {
   const f = t.money.payment.fields;
+  const invoices = c.invoices ?? [];
   return [
     { name: "clientId", label: f.client, type: "select", options: c.clients, defaultValue: str(rec?.clientId ?? c.clients[0]?.value) },
     { name: "engagementId", label: f.engagement, type: "select", optional: true, options: c.engagements, defaultValue: str(rec?.engagementId) },
     ...(c.cycles.length
       ? [{ name: "renewalCycleId", label: f.cycle, type: "select", optional: true, options: c.cycles, defaultValue: str(rec?.renewalCycleId) } as FieldDef]
+      : []),
+    ...(invoices.length
+      ? [{ name: "invoiceId", label: f.invoice, type: "select", optional: true, options: invoices, defaultValue: str(rec?.invoiceId) } as FieldDef]
       : []),
     { name: "amount", label: f.amount, type: "money", placeholder: "1500", half: true, defaultValue: str(rec?.amount) },
     { name: "currency", label: f.currency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, defaultValue: str(rec?.currency ?? "EGP") },

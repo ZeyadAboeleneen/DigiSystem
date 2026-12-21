@@ -247,6 +247,8 @@ model PushSubscription {
   partnerId String   @map("partner_id") @db.Uuid
   endpoint  String   @unique
   keys      Json
+  lang      String   @default("en") // the device's language, so pushes arrive in it
+  userAgent String?  @map("user_agent")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -668,6 +670,7 @@ model ContractTemplate {
   id        String     @id @default(uuid()) @db.Uuid
   name      String
   body      String // HTML with {{fields}}
+  active    Boolean    @default(true)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz
   contracts Contract[]
@@ -681,10 +684,15 @@ model Contract {
   engagementId  String?        @map("engagement_id") @db.Uuid
   templateId    String?        @map("template_id") @db.Uuid
   status        ContractStatus @default(draft)
-  fileUrl       String?        @map("file_url")
-  signedFileUrl String?        @map("signed_file_url")
+  title         String         @default("")
+  values        Json           @default("{}") // what was typed into the template's {{fields}}
+  bodyHtml      String         @default("") @map("body_html") // the filled-in contract, frozen when generated
+  fileUrl       String?        @map("file_url") // storage key of the generated PDF
+  signedFileUrl String?        @map("signed_file_url") // storage key of the uploaded signed copy
+  sentAt        DateTime?      @map("sent_at") @db.Date
   signedAt      DateTime?      @map("signed_at") @db.Date
   occurredOn    DateTime       @map("occurred_on") @db.Date
+  createdBy     String?        @map("created_by") @db.Uuid
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -704,11 +712,15 @@ model Notification {
   entityId   String    @map("entity_id")
   cycleKey   String    @map("cycle_key")
   dueAt      DateTime? @map("due_at") @db.Date
+  data       Json? // names and amounts; the text is written in the reader's language
+  href       String? // where tapping it goes
   readAt     DateTime? @map("read_at") @db.Timestamptz
+  pushedAt   DateTime? @map("pushed_at") @db.Timestamptz
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   @@unique([kind, entityId, cycleKey])
+  @@index([createdAt])
   @@map("notifications")
 }
 

@@ -3,6 +3,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { DIGISPACE_TEMPLATE } from "../src/lib/contract-template-digispace";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
@@ -57,6 +58,9 @@ async function main() {
   for (const [key, value] of Object.entries(SETTINGS)) {
     await db.setting.upsert({ where: { key }, update: {}, create: { key, value: value as object } });
   }
+
+  // The first contract template (spec §4.12), only when there are none yet.
+  if ((await db.contractTemplate.count()) === 0) await db.contractTemplate.create({ data: DIGISPACE_TEMPLATE });
 
   const count = await db.partner.count();
   console.log(`seeded: ${count} partners, treasury 10%, ${Object.keys(SETTINGS).length} settings`);

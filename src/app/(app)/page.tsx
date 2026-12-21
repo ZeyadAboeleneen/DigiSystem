@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Receipt, RefreshCw, Settings, Zap } from "lucide-react";
+import { Bell, Receipt, RefreshCw, Settings, Zap } from "lucide-react";
+import { db } from "@/lib/db";
 import { Amount } from "@/components/money";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
@@ -20,13 +21,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const h = t.home;
   const m = currentMonth();
   const last = addMonths(m, -1);
-  const [{ days, cycles }, cash, month, lastMonth, lastClose, lastGate] = await Promise.all([
+  const [{ days, cycles }, cash, month, lastMonth, lastClose, lastGate, unread] = await Promise.all([
     dueSoon(8),
     cashPosition(),
     monthFigures(m),
     monthFigures(last),
     closeOf(last),
     closeGate(last),
+    db.notification.count({ where: { readAt: null } }),
   ]);
   // Remind to close last month only when it had money in it, isn't closed, and nothing earlier blocks it.
   const closeDue =
@@ -37,13 +39,28 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className="space-y-5 px-5 pt-5">
       <header className="flex items-center justify-between">
         <Image src="/brand/logo-on-dark.webp" alt="Digitiva" width={480} height={158} priority className="h-auto w-28" />
-        <Link
-          href="/settings"
-          className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-muted"
-        >
-          <Settings size={18} aria-hidden />
-          {t.nav.settings}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/notifications"
+            className="relative flex h-11 items-center gap-2 rounded-full border border-line px-3.5 text-sm font-semibold text-muted"
+          >
+            <Bell size={18} aria-hidden />
+            {t.notifications.short}
+            {unread > 0 && (
+              <span className="rounded-full bg-warn px-1.5 text-xs font-bold text-navy">
+                {unread}
+                <span className="sr-only"> {t.notifications.unread}</span>
+              </span>
+            )}
+          </Link>
+          <Link
+            href="/settings"
+            className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-muted"
+          >
+            <Settings size={18} aria-hidden />
+            {t.nav.settings}
+          </Link>
+        </div>
       </header>
 
       <p className="text-sm text-muted">{fmt(h.hello, { name: partner.name })}</p>

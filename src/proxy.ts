@@ -8,6 +8,9 @@ export function proxy(request: NextRequest) {
   const hasSession = request.cookies.has(SESSION_COOKIE);
   const { pathname } = request.nextUrl;
 
+  // The daily-check endpoint checks its own bearer secret instead of a session.
+  if (pathname === "/api/cron/daily") return NextResponse.next();
+
   if (!hasSession && pathname !== "/login") {
     return NextResponse.redirect(new URL("/login", request.url));
   }

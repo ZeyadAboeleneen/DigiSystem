@@ -68,3 +68,16 @@ export async function sourceOptions(t: Dict): Promise<Opt[]> {
     ...partners.map((p) => ({ value: `p:${p.value}`, label: t.money.expense.personally.replace("{name}", p.label) })),
   ];
 }
+
+/** Invoices a payment can go toward: issued and not void (or the one being edited). */
+export async function invoiceOptions(clientId?: string, include?: string | null): Promise<Opt[]> {
+  const rows = await db.invoice.findMany({
+    where: {
+      OR: [{ status: "issued", ...(clientId ? { clientId } : {}) }, ...(include ? [{ id: include }] : [])],
+    },
+    include: { client: { select: { name: true } } },
+    orderBy: { issuedAt: "desc" },
+    take: 200,
+  });
+  return rows.map((i) => ({ value: i.id, label: clientId ? i.number : `${i.number} — ${i.client.name}` }));
+}

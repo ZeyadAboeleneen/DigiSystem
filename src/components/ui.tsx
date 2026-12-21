@@ -71,12 +71,18 @@ export function PrimaryLink({ href, children }: { href: string; children: ReactN
   );
 }
 
-export function SecondaryLink({ href, children }: { href: string; children: ReactNode }) {
+export function SecondaryLink({ href, children, external = false }: { href: string; children: ReactNode; external?: boolean }) {
+  const cls = "flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-paper";
+  // Files (PDFs) open in their own view, outside the app's router.
+  if (external) {
+    return (
+      <a href={href} target="_blank" rel="noopener" className={cls}>
+        {children}
+      </a>
+    );
+  }
   return (
-    <Link
-      href={href}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-paper"
-    >
+    <Link href={href} className={cls}>
       {children}
     </Link>
   );

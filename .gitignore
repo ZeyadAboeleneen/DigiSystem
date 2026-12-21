@@ -34,3 +34,6 @@ src/generated/
 next-env.d.ts
 *.tsbuildinfo
 .claude/settings.local.json
+
+# stored files (contracts, signed copies)
+storage/

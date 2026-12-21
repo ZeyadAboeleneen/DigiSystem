@@ -7,7 +7,9 @@ import { formLabels, paymentFields } from "@/lib/fields";
 import { getI18n } from "@/lib/i18n";
 import { isLocked, monthOf } from "@/lib/money";
 import { savePayment } from "@/lib/money-actions";
-import { activeWallets, clientOptions, cycleOptions, engagementOptions } from "@/lib/money-data";
+import { activeWallets, clientOptions, cycleOptions, engagementOptions, invoiceOptions } from "@/lib/money-data";
+import { FileText } from "lucide-react";
+import { SecondaryLink } from "@/components/ui";
 
 export default async function EditPaymentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,11 +17,12 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
   const p = await db.payment.findUnique({ where: { id }, include: { wallet: true } }).catch(() => null);
   if (!p || p.deletedAt) notFound();
   const back = `/money?m=${monthOf(p.receivedAt)}`;
-  const [wallets, clients, engagements, cycles, locked] = await Promise.all([
+  const [wallets, clients, engagements, cycles, invoices, locked] = await Promise.all([
     activeWallets(),
     clientOptions(),
     engagementOptions(p.clientId),
     cycleOptions(lang, p.renewalCycleId),
+    invoiceOptions(p.clientId, p.invoiceId),
     isLocked(p.receivedAt),
   ]);
   // keep an inactive wallet selectable for an old row
@@ -30,7 +33,13 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
       <PageHeader title={t.money.payment.edit} back={{ href: back, label: t.money.title }} />
       <div className="space-y-4 px-5">
         {locked && <Notice>{t.money.lockedHint}</Notice>}
-        <SmartForm action={savePayment.bind(null, id)} fields={paymentFields(t, { clients, engagements, cycles, wallets, back }, p)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
+        <div className="flex">
+          <SecondaryLink href={`/api/pdf/receipt/${id}`} external>
+            <FileText size={16} aria-hidden />
+            {t.receipts.open}
+          </SecondaryLink>
+        </div>
+        <SmartForm action={savePayment.bind(null, id)} fields={paymentFields(t, { clients, engagements, cycles, invoices, wallets, back }, p)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
         {!locked && <DeleteButton kind="payment" id={id} back={back} label={t.money.delete} />}
       </div>
     </>

@@ -12,6 +12,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Signed contracts are uploaded through a server action (a phone photo or a scanned PDF).
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
+  // The PDF renderer reads the brand fonts from disk at run time; keep them in the standalone build.
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/@fontsource/cairo/files/*-normal.woff2", "./node_modules/@fontsource/poppins/files/poppins-latin-*-normal.woff2"],
+  },
+  serverExternalPackages: ["playwright-core", "web-push"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

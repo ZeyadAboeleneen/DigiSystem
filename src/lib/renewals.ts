@@ -85,8 +85,10 @@ export async function undoRenewed(renewalId: string) {
     const [latest, previous] = cycles;
     if (!latest || !previous || previous.status !== "settled") return false;
     const linked = latest._count.expenses + latest._count.payments + latest._count.invoices;
-    if (latest.status !== "upcoming" || linked > 0) return false;
+    // "due" too: the daily job may have flagged the new cycle already (a monthly renewal).
+    if ((latest.status !== "upcoming" && latest.status !== "due") || linked > 0) return false;
 
+    await tx.notification.deleteMany({ where: { entityId: latest.id } });
     await tx.renewalCycle.delete({ where: { id: latest.id } });
     await tx.renewalCycle.update({ where: { id: previous.id }, data: { status: "upcoming" } });
     return true;

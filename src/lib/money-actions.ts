@@ -33,6 +33,7 @@ import {
   treasuryPctSchema,
   walletSchema,
 } from "@/lib/schemas";
+import { syncInvoiceStatus } from "@/lib/invoices";
 import { buildSearchText } from "@/lib/text";
 
 // Money writes (spec §4.6–§4.10, §6). Each one:
@@ -118,6 +119,10 @@ export async function savePayment(id: string | null, _prev: FormState, data: For
     const e = await db.engagement.findUnique({ where: { id: d.engagementId } });
     if (!e || e.clientId !== d.clientId) return fieldError(v.values, "engagementId", "invalid_choice");
   }
+  if (d.invoiceId) {
+    const inv = await db.invoice.findUnique({ where: { id: d.invoiceId } });
+    if (!inv || inv.clientId !== d.clientId || inv.status === "void") return fieldError(v.values, "invoiceId", "invalid_choice");
+  }
   const fx = await resolveEgp(d.amount, d.currency, d.fxRate, d.receivedAt);
   if (!fx.ok) return fieldError(v.values, "fxRate", "fx_needed");
 
@@ -125,6 +130,7 @@ export async function savePayment(id: string | null, _prev: FormState, data: For
     clientId: d.clientId,
     engagementId: d.engagementId,
     renewalCycleId: d.renewalCycleId,
+    invoiceId: d.invoiceId,
     walletId: d.walletId,
     amount: d.amount,
     currency: d.currency,
@@ -145,8 +151,12 @@ export async function savePayment(id: string | null, _prev: FormState, data: For
   } catch {
     return failed(v.values);
   }
+  // An invoice is "paid" once its linked payments cover it (spec §4.12).
+  await syncInvoiceStatus(d.invoiceId);
+  if (before?.invoiceId && before.invoiceId !== d.invoiceId) await syncInvoiceStatus(before.invoiceId);
   refreshMoney();
   revalidatePath(`/clients/${d.clientId}`);
+  revalidatePath("/invoices", "layout");
   redirect(backTo(data, `/money?m=${monthOf(d.receivedAt)}`));
 }
 
@@ -427,6 +437,10 @@ async function setDeleted(kind: Kind, id: string, deleted: boolean, by: string) 
     }
     await tx.auditLog.create({ data: { partnerId: by, action: deleted ? "delete" : "restore", entityType: kind, entityId: id } });
   });
+  if (kind === "payment") {
+    const p = await db.payment.findUnique({ where: { id }, select: { invoiceId: true } });
+    await syncInvoiceStatus(p?.invoiceId);
+  }
 }
 
 export async function deleteMoneyRow(kind: Kind, id: string, back: string) {

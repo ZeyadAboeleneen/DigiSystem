@@ -162,6 +162,7 @@ export const paymentSchema = z.object({
   clientId: id,
   engagementId: optId,
   renewalCycleId: optId,
+  invoiceId: optId,
   walletId: id,
   amount: positive,
   currency: oneOf(CURRENCIES),
@@ -252,6 +253,46 @@ export const quickSaleSchema = z
     receivedAt: day,
   })
   .refine((v) => v.clientId || v.clientName, { error: "client_or_name", path: ["clientName"] });
+
+// ───────── documents (spec §4.12) ─────────
+
+const qty = z
+  .string()
+  .transform(normalizeNumber)
+  .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number(v) > 0, { error: "invalid_qty" });
+
+export const invoiceLineSchema = z.object({
+  description: req(300),
+  qty,
+  unitPrice: money,
+});
+
+/** Lines arrive as one JSON field from the line editor. */
+export const invoiceSchema = z
+  .object({
+    clientId: id,
+    engagementId: optId,
+    renewalCycleId: optId,
+    currency: oneOf(CURRENCIES),
+    issuedAt: day,
+    dueAt: day,
+    note: opt(1000),
+    lines: z.string().transform((raw, ctx) => {
+      try {
+        const parsed = z.array(invoiceLineSchema).min(1).max(50).safeParse(JSON.parse(raw));
+        if (parsed.success) return parsed.data;
+      } catch {}
+      ctx.addIssue({ code: "custom", message: "invalid_lines" });
+      return z.NEVER;
+    }),
+  })
+  .refine((v) => v.dueAt >= v.issuedAt, { error: "due_before_issue", path: ["dueAt"] });
+
+export const contractTemplateSchema = z.object({
+  name: req(120),
+  body: req(100_000),
+  active: z.enum(["true", "false"]).optional().default("true"),
+});
 
 export type FieldErrors = Record<string, string>;
 
