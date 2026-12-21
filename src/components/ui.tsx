@@ -1,14 +1,35 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 /** Screen header: title on the start side, optional action on the end side. */
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  action,
+  back,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  back?: { href: string; label: string };
+}) {
   return (
-    <header className="flex items-start justify-between gap-4 px-5 pt-6 pb-4">
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+    <header className="px-5 pt-6 pb-4">
+      {back && (
+        <Link href={back.href} className="mb-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-blue-tint">
+          <ChevronLeft size={18} aria-hidden className="rtl:hidden" />
+          <ChevronRight size={18} aria-hidden className="ltr:hidden" />
+          {back.label}
+        </Link>
+      )}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-bold">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        </div>
+        {action}
       </div>
-      {action}
     </header>
   );
 }
@@ -19,18 +40,82 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mb-3 text-sm font-semibold text-muted">{children}</h2>;
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="text-sm font-semibold text-muted">{children}</h2>
+      {action}
+    </div>
+  );
 }
 
-/**
- * Empty state. Spec principle 4: never invent numbers — when there is no data, say so plainly.
- */
+/** Spec principle 4: never invent numbers — when there is no data, say so plainly. */
 export function Empty({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="rounded-2xl border border-dashed border-line px-4 py-6 text-center">
       <p className="text-sm font-semibold">{title}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+/** The one primary action of a screen. */
+export function PrimaryLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-green px-4 text-sm font-bold text-navy transition active:scale-[0.97]"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function SecondaryLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-paper"
+    >
+      {children}
+    </Link>
+  );
+}
+
+const tones = {
+  neutral: "bg-surface-2 text-muted",
+  good: "bg-green/15 text-green-tint",
+  warn: "bg-warn/15 text-warn",
+  bad: "bg-danger/15 text-danger",
+  info: "bg-blue/25 text-blue-tint",
+};
+
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: keyof typeof tones }) {
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>
+      {children}
+    </span>
+  );
+}
+
+/** A tappable row in a list. */
+export function RowLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="-mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors active:bg-surface-2">
+      {children}
+    </Link>
+  );
+}
+
+/** Inline confirmation with undo (spec §7.2: undo, don't confirm). */
+export function Notice({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div
+      role="status"
+      className="animate-confirm flex items-center justify-between gap-3 rounded-2xl border border-green/40 bg-green/10 px-4 py-3 text-sm"
+    >
+      <span>{children}</span>
+      {action}
     </div>
   );
 }

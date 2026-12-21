@@ -1,0 +1,139 @@
+// Validation shared by every form (spec §6.6). Error messages are keys into dict.errors,
+// so the same rule speaks English or Arabic. Used on the server; the form mirrors the
+// simple checks client-side for inline feedback.
+import { z } from "zod";
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+
+/** Arabic/Persian digits and thousands separators → plain ASCII number text. */
+export function normalizeNumber(v: string) {
+  return v
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٬,\s]/g, "")
+    .replace(/٫/g, ".");
+}
+
+const text = (max = 200) => z.string().trim().max(max, { error: "too_long" });
+const req = (max = 200) => text(max).min(1, { error: "required" });
+const opt = (max = 200) => text(max).transform((v) => (v === "" ? null : v));
+
+const money = z
+  .string()
+  .transform(normalizeNumber)
+  .refine((v) => MONEY.test(v), { error: "invalid_amount" });
+
+const day = z.string().refine((v) => DAY.test(v), { error: "invalid_date" });
+const optDay = z
+  .string()
+  .refine((v) => v === "" || DAY.test(v), { error: "invalid_date" })
+  .transform((v) => (v === "" ? null : v));
+const optId = z
+  .string()
+  .refine((v) => v === "" || UUID.test(v), { error: "invalid_choice" })
+  .transform((v) => (v === "" ? null : v));
+const optEmail = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || z.email().safeParse(v).success, { error: "invalid_email" })
+  .transform((v) => (v === "" ? null : v.toLowerCase()));
+const optUrl = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), { error: "invalid_url" })
+  .transform((v) => (v === "" ? null : v));
+
+const oneOf = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { error: "invalid_choice" });
+
+export const CURRENCIES = ["EGP", "USD"] as const;
+export const CLIENT_STATUS = ["active", "paused", "archived"] as const;
+export const ENGAGEMENT_TYPES = ["website", "system", "both", "invitation", "other"] as const;
+export const ENGAGEMENT_SIZES = ["small", "medium", "large"] as const;
+export const ENGAGEMENT_STATUS = ["lead", "in_progress", "delivered", "cancelled"] as const;
+export const ASSET_KINDS = ["website", "system", "domain", "subscription", "other"] as const;
+export const ASSET_STATUS = ["active", "suspended", "expired"] as const;
+export const RENEWED_BY = ["digitiva", "client"] as const;
+export const CYCLES = ["monthly", "yearly"] as const;
+
+export const clientSchema = z.object({
+  name: req(120),
+  company: opt(120),
+  phone: opt(40).transform((v) => (v ? normalizeNumber(v) : v)),
+  email: optEmail,
+  firstWorkAt: optDay,
+  status: oneOf(CLIENT_STATUS).default("active"),
+  notes: opt(2000),
+});
+
+export const engagementSchema = z.object({
+  type: oneOf(ENGAGEMENT_TYPES),
+  title: req(160),
+  size: z
+    .string()
+    .refine((v) => v === "" || (ENGAGEMENT_SIZES as readonly string[]).includes(v), { error: "invalid_choice" })
+    .transform((v) => (v === "" ? null : (v as (typeof ENGAGEMENT_SIZES)[number]))),
+  price: money,
+  currency: oneOf(CURRENCIES),
+  status: oneOf(ENGAGEMENT_STATUS),
+  deliveredAt: optDay,
+  occurredOn: day,
+  scopeNotes: opt(4000),
+});
+
+export const serverSchema = z.object({
+  name: req(120),
+  provider: opt(120),
+  ip: opt(64),
+  region: opt(64),
+  monthlyCost: money,
+  costCurrency: oneOf(CURRENCIES),
+  notes: opt(2000),
+});
+
+export const assetSchema = z.object({
+  kind: oneOf(ASSET_KINDS),
+  name: req(160),
+  url: optUrl,
+  engagementId: optId,
+  serverId: optId,
+  provider: opt(120),
+  status: oneOf(ASSET_STATUS),
+  occurredOn: day,
+  notes: opt(2000),
+});
+
+export const renewalSchema = z
+  .object({
+    name: req(160),
+    vendor: opt(120),
+    clientId: optId,
+    assetId: optId,
+    serverId: optId,
+    renewedBy: oneOf(RENEWED_BY),
+    // Hidden (not submitted) when the client renews it; treated as 0.
+    costAmount: money.optional().default("0"),
+    costCurrency: oneOf(CURRENCIES).optional().default("EGP"),
+    clientPrice: money.optional().default("0"),
+    clientCurrency: oneOf(CURRENCIES).optional().default("EGP"),
+    cycle: oneOf(CYCLES),
+    nextDueAt: day,
+    occurredOn: day,
+    notes: opt(2000),
+  })
+  .transform((r) =>
+    r.renewedBy === "client" ? { ...r, costAmount: "0", clientPrice: "0" } : r,
+  );
+
+export type FieldErrors = Record<string, string>;
+
+/** zod issues → { field: translated message } using dict.errors. */
+export function toFieldErrors(error: z.ZodError, messages: Record<string, string>): FieldErrors {
+  const out: FieldErrors = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "_form");
+    if (!out[key]) out[key] = messages[issue.message] ?? messages.generic;
+  }
+  return out;
+}

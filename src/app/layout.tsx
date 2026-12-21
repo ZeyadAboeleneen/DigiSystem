@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo, Poppins } from "next/font/google";
 import { ServiceWorker } from "@/components/service-worker";
+import { getI18n } from "@/lib/i18n";
 import "./globals.css";
 
 // Brand fonts (spec §7.1): Poppins for Latin and numbers, Cairo for Arabic.
@@ -37,9 +38,12 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// English (LTR) is the primary language; Arabic (RTL) is chosen per device in Settings.
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { lang, dir } = await getI18n();
+
   return (
-    <html lang="ar" dir="rtl" className={`${poppins.variable} ${cairo.variable}`}>
+    <html lang={lang} dir={dir} className={`${poppins.variable} ${cairo.variable}`}>
       <body className="antialiased">
         {children}
         <ServiceWorker />

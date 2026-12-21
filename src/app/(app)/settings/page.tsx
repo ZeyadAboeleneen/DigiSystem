@@ -1,14 +1,25 @@
 import type { Metadata } from "next";
-import { LogOut } from "lucide-react";
-import { Card, PageHeader, SectionTitle } from "@/components/ui";
+import { Check, LogOut, Server } from "lucide-react";
+import { Card, RowLink, PageHeader, SectionTitle } from "@/components/ui";
+import { setLanguage } from "@/lib/actions";
 import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { getI18n } from "@/lib/i18n";
 import { logout } from "./actions";
 
-export const metadata: Metadata = { title: "الإعدادات" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getI18n()).t.settings.title };
+}
+
+const LANGS = [
+  { code: "en", label: "English" },
+  { code: "ar", label: "العربية" },
+] as const;
 
 export default async function SettingsPage() {
   const me = await requirePartner();
+  const { t, lang } = await getI18n();
+  const s = t.settings;
   const [partners, business] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
     db.setting.findUnique({ where: { key: "business" } }),
@@ -17,18 +28,52 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="الإعدادات" />
+      <PageHeader title={s.title} back={{ href: "/", label: t.nav.home }} />
       <div className="space-y-4 px-5">
         <Card>
-          <SectionTitle>الشركاء</SectionTitle>
+          <SectionTitle>{s.language}</SectionTitle>
+          <div className="grid grid-cols-2 gap-2">
+            {LANGS.map((l) => (
+              <form key={l.code} action={setLanguage.bind(null, l.code)}>
+                <button
+                  type="submit"
+                  lang={l.code}
+                  aria-pressed={lang === l.code}
+                  className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl border text-sm font-bold transition-colors ${
+                    lang === l.code ? "border-blue bg-blue text-paper" : "border-line text-muted"
+                  }`}
+                >
+                  {lang === l.code && <Check size={16} aria-hidden />}
+                  {l.label}
+                </button>
+              </form>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">{s.languageHint}</p>
+        </Card>
+
+        <Card>
+          <RowLink href="/settings/servers">
+            <span className="flex items-center gap-3">
+              <Server size={18} aria-hidden className="text-blue-tint" />
+              <span>
+                <span className="block font-semibold">{s.servers}</span>
+                <span className="block text-xs text-muted">{s.serversHint}</span>
+              </span>
+            </span>
+          </RowLink>
+        </Card>
+
+        <Card>
+          <SectionTitle>{s.partners}</SectionTitle>
           <ul className="divide-y divide-line">
             {partners.map((p) => (
-              <li key={p.id} className="flex items-center justify-between py-3">
+              <li key={p.id} className="flex items-center justify-between gap-3 py-3">
                 <span className="font-semibold">
                   {p.name}
-                  {p.id === me.id && <span className="ms-2 text-xs text-green-tint">(انت)</span>}
+                  {p.id === me.id && <span className="ms-2 text-xs text-green-tint">{s.you}</span>}
                 </span>
-                <span dir="ltr" className="text-xs text-muted">
+                <span dir="ltr" className="truncate text-xs text-muted">
                   {p.email}
                 </span>
               </li>
@@ -37,14 +82,14 @@ export default async function SettingsPage() {
         </Card>
 
         <Card>
-          <SectionTitle>بيانات الشركة</SectionTitle>
+          <SectionTitle>{s.business}</SectionTitle>
           <dl className="space-y-2 text-sm">
             {[
-              ["الاسم", biz.name],
-              ["العنوان", biz.address],
-              ["واتساب", biz.phone],
-              ["الإيميل", biz.email],
-              ["الموقع", biz.site],
+              [s.bizName, lang === "ar" ? biz.name : (biz.name_en ?? biz.name)],
+              [s.bizAddress, biz.address],
+              [s.bizPhone, biz.phone],
+              [s.bizEmail, biz.email],
+              [s.bizSite, biz.site],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4">
                 <dt className="text-muted">{label}</dt>
@@ -60,7 +105,7 @@ export default async function SettingsPage() {
             className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-bold text-danger"
           >
             <LogOut size={18} aria-hidden />
-            تسجيل الخروج من الجهاز ده
+            {t.auth.logout}
           </button>
         </form>
       </div>

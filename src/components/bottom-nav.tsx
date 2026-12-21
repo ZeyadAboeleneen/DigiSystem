@@ -6,25 +6,28 @@ import { Bot, House, Users, Wallet } from "lucide-react";
 
 // Spec §7: four tabs, each icon with a text label. Large thumb targets (Fitts).
 const tabs = [
-  { href: "/", label: "الرئيسية", icon: House },
-  { href: "/clients", label: "العملاء", icon: Users },
-  { href: "/money", label: "الفلوس", icon: Wallet },
-  { href: "/divo", label: "ديڤو", icon: Bot },
+  { key: "home", href: "/", icon: House, match: [] as string[] },
+  { key: "clients", href: "/clients", icon: Users, match: ["/clients", "/engagements", "/assets"] },
+  { key: "money", href: "/money", icon: Wallet, match: ["/money"] },
+  { key: "divo", href: "/divo", icon: Bot, match: ["/divo"] },
 ] as const;
 
-export function BottomNav() {
+export type NavLabels = { main: string; home: string; clients: string; money: string; divo: string };
+
+export function BottomNav({ labels }: { labels: NavLabels }) {
   const pathname = usePathname();
+  const owner = tabs.find((t) => t.match.some((m) => pathname.startsWith(m)))?.key ?? "home";
 
   return (
     <nav
-      aria-label="التنقل الرئيسي"
+      aria-label={labels.main}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-navy/90 pb-safe backdrop-blur-xl"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-4">
-        {tabs.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        {tabs.map(({ key, href, icon: Icon }) => {
+          const active = owner === key;
           return (
-            <li key={href}>
+            <li key={key}>
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
@@ -39,7 +42,7 @@ export function BottomNav() {
                 >
                   <Icon size={20} strokeWidth={active ? 2.4 : 1.8} aria-hidden />
                 </span>
-                {label}
+                {labels[key]}
               </Link>
             </li>
           );

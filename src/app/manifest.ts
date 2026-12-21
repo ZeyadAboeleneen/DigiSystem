@@ -5,9 +5,9 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Digitiva OS",
     short_name: "Digitiva",
-    description: "نظام تشغيل ديچيتيفا الداخلي",
-    lang: "ar",
-    dir: "rtl",
+    description: "Digitiva's internal operating system",
+    lang: "en",
+    dir: "ltr",
     start_url: "/",
     scope: "/",
     display: "standalone",

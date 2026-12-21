@@ -19,6 +19,7 @@
 - **Design.** Dark navy is the main surface. White is used sparingly. Red and amber are allowed for status only (§7.1).
 - **Hosting.** Docker Compose behind the server's existing nginx. No Caddy, and no integration with the removed Digitiva Panel (§10).
 - **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
+- **Language (decided 2026-12-21, after v1.1).** English is the main language and Arabic the second; each partner switches in Settings. Quick sale moves to Phase 2, because it records a payment into a wallet (§1, §12).
 
 ---
 
@@ -37,7 +38,7 @@
 
 **Platform.** A responsive web app, installable on iPhone from Safari as a PWA (no App Store, no native build). Once installed it must feel like a normal mobile app: full screen, its own icon, no browser chrome.
 
-**Language and design.** Interface in Egyptian Arabic, with English technical terms mixed in naturally ("Dashboard", "Renewal", "Invoice" can stay English where that is how the team says it). RTL throughout. Simple, obvious, and visually sharp — a small number of clear screens, not a dense admin panel.
+**Language and design.** English is the main language (LTR) and Egyptian Arabic the second (RTL). Each partner picks a language in Settings, and the choice is kept on that device. Every screen, message and error exists in both. Data stays as typed: an Arabic client name is shown as-is in the English interface. Simple, obvious, and visually sharp — a small number of clear screens, not a dense admin panel.
 
 **The first question the app must answer:** "معانا كام دلوقتي" — how much money we have right now, where it is, and how much of it is really free. That is the home screen.
 
@@ -306,7 +307,7 @@ Validation is shared between client and server through one schema per form.
 - "معانا كام": the total cash, then the breakdown — treasury / owed to partners / free — and the balance of each wallet.
 - Due soon: renewal cycles within the alert window, with cost and charge side by side.
 - This month at a glance: revenue, expenses, net, and the "close the month" action when M has ended.
-- Quick actions: quick sale (primary), add expense, add renewal.
+- Quick actions: quick sale (primary), add expense, add renewal. Until Phase 2 they are new client (primary), new renewal and servers.
 
 **Clients**
 - A searchable list showing name, company, status and outstanding balance, with recently viewed clients on top.
@@ -392,7 +393,7 @@ Each notification is created once per item per cycle (unique key), so there are 
 
 - Next.js (App Router) + TypeScript
 - Prisma ORM + Postgres 16
-- Tailwind CSS, RTL by default; shadcn/ui-style components where useful
+- Tailwind CSS, LTR for English and RTL for Arabic (logical properties); shadcn/ui-style components where useful
 - Fonts: Cairo (Arabic) + Poppins (Latin), self-hosted
 - Zod schemas shared between client and server
 - Email: SMTP (nodemailer) for login codes
@@ -428,16 +429,17 @@ Each notification is created once per item per cycle (unique key), so there are 
 ## 12. Build phases and acceptance criteria
 
 **Phase 0 — skeleton**
-- Private repo, Next.js, Prisma schema with initial migration, the brand theme (navy, Cairo/Poppins, RTL), PWA manifest and icons, email-code login, and the app shell with the four tabs.
+- Private repo, Next.js, Prisma schema with initial migration, the brand theme (navy, Poppins/Cairo, English LTR and Arabic RTL), PWA manifest and icons, email-code login, and the app shell with the four tabs.
 - Then deployment: Docker Compose, nginx, HTTPS on the subdomain, backups, and passkeys.
 - **Done when:** the app is installed on the iPhone from Safari, opens full screen, login works by email code, and then by Face ID.
 
 **Phase 1 — the core**
-- Clients, engagements, quick sale, servers, assets, renewals with cycles, due soon, search, and backdating on every form.
+- Clients, engagements, servers, assets, renewals with cycles, due soon, search, and backdating on every form. Quick sale moves to Phase 2 because it needs wallets and payments.
+- "Mark renewed" moves the renewal to its next cycle (with undo). From Phase 2 the same action also records the cost paid and the charge collected.
 - **Done when:** every real client and every asset Digitiva runs can be entered, and each renewal shows its next due date and what it costs and charges.
 
 **Phase 2 — money**
-- Wallets with opening balances, payments, expenses, transfers, payouts, FX, treasury, partner weights and balance, month close with locking, and reports.
+- Quick sale. Wallets with opening balances, payments, expenses, transfers, payouts, FX, treasury, partner weights and balance, month close with locking, and reports.
 - Import of the 2026 data workbook. The open questions inside that workbook are answered before import.
 - **Done when:** a full past month can be entered with real numbers, and the close matches a manual calculation to the piaster.
 

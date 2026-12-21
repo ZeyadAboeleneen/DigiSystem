@@ -26,12 +26,14 @@ export async function sendLoginCode(to: string, code: string) {
   await transport.sendMail({
     from: process.env.MAIL_FROM,
     to,
-    subject: `${code} — كود الدخول لـ Digitiva OS`,
-    text: `كود الدخول: ${code}\nصالح لمدة 10 دقايق. لو مش انت اللي طلبته، تجاهل الرسالة.`,
-    html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#0d1426;color:#fbfbfb;padding:28px;border-radius:16px">
-      <p style="margin:0 0 12px;color:#9aa6c1">كود الدخول لـ Digitiva OS</p>
+    // Sent before we know the reader's language, so English first with an Arabic line.
+    subject: `${code} — Digitiva OS sign-in code`,
+    text: `Your sign-in code: ${code}\nValid for 10 minutes. If you didn't ask for it, ignore this email.\n\nكود الدخول: ${code} — صالح لمدة 10 دقايق.`,
+    html: `<div style="font-family:Arial,Tahoma,sans-serif;background:#0d1426;color:#fbfbfb;padding:28px;border-radius:16px">
+      <p style="margin:0 0 12px;color:#9aa6c1">Your Digitiva OS sign-in code</p>
       <p style="margin:0 0 16px;font-size:34px;letter-spacing:8px;font-weight:700">${code}</p>
-      <p style="margin:0;color:#9aa6c1;font-size:13px">صالح لمدة 10 دقايق. لو مش انت اللي طلبته، تجاهل الرسالة.</p>
+      <p style="margin:0;color:#9aa6c1;font-size:13px">Valid for 10 minutes. If you didn't ask for it, ignore this email.</p>
+      <p dir="rtl" style="margin:16px 0 0;color:#9aa6c1;font-size:13px">كود الدخول لـ Digitiva OS — صالح لمدة 10 دقايق.</p>
     </div>`,
   });
 }

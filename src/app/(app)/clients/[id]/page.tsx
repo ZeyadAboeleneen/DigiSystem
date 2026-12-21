@@ -1,0 +1,251 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Archive, ExternalLink, Mail, Pencil, Phone, Plus, RotateCcw } from "lucide-react";
+import { RememberClient } from "@/components/recent-clients";
+import { RenewalCard } from "@/components/renewal-card";
+import { RenewedNotice } from "@/components/renewed-notice";
+import { Badge, Card, Empty, Notice, SecondaryLink } from "@/components/ui";
+import { setClientArchived } from "@/lib/actions";
+import { db } from "@/lib/db";
+import { fmt, formatDate, formatMoney } from "@/lib/format";
+import { getI18n } from "@/lib/i18n";
+import { alertDays } from "@/lib/renewals";
+
+const TABS = ["work", "assets", "renewals", "money"] as const;
+type Tab = (typeof TABS)[number];
+
+async function load(id: string) {
+  return db.client
+    .findUnique({
+      where: { id },
+      include: {
+        engagements: { orderBy: { occurredOn: "desc" } },
+        assets: { orderBy: { occurredOn: "desc" }, include: { server: true } },
+        renewals: {
+          orderBy: { createdAt: "desc" },
+          include: { cycles: { where: { status: { in: ["upcoming", "due", "paid_cost", "collected"] } }, orderBy: { dueAt: "asc" }, take: 1 } },
+        },
+      },
+    })
+    .catch(() => null);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const client = await db.client.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
+  return { title: client?.name ?? "—" };
+}
+
+export default async function ClientPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string; done?: string; renewed?: string; next?: string }>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "work";
+  const { t, lang } = await getI18n();
+  const client = await load(id);
+  if (!client) notFound();
+  const days = await alertDays();
+  const here = `/clients/${id}?tab=${tab}`;
+  const archived = client.status === "archived";
+
+  const counts: Record<Tab, number | null> = {
+    work: client.engagements.length,
+    assets: client.assets.length,
+    renewals: client.renewals.length,
+    money: null,
+  };
+
+  return (
+    <div className="space-y-4 px-5 pt-6">
+      <RememberClient id={client.id} />
+      <Link href="/clients" className="inline-flex h-9 items-center text-sm font-semibold text-blue-tint">
+        {t.clients.title}
+      </Link>
+
+      {sp.done === "archived" && (
+        <Notice
+          action={
+            <form action={setClientArchived.bind(null, id, false)}>
+              <button type="submit" className="h-9 rounded-full px-3 text-sm font-bold text-blue-tint">
+                {t.app.undo}
+              </button>
+            </form>
+          }
+        >
+          {t.clients.archived}
+        </Notice>
+      )}
+      {sp.done === "restored" && <Notice>{t.clients.restored}</Notice>}
+      <RenewedNotice renewalId={sp.renewed} next={sp.next} back={here} t={t} lang={lang} />
+
+      <Card>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold">{client.name}</h1>
+            {client.company && <p className="text-sm text-muted">{client.company}</p>}
+            {client.firstWorkAt && (
+              <p className="mt-1 text-xs text-muted">{fmt(t.clients.since, { date: formatDate(client.firstWorkAt, lang) })}</p>
+            )}
+          </div>
+          {client.status !== "active" && (
+            <Badge tone={archived ? "neutral" : "warn"}>{t.enums.clientStatus[client.status]}</Badge>
+          )}
+        </div>
+
+        {(client.phone || client.email) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {client.phone && (
+              <a href={`tel:${client.phone}`} dir="ltr" className="flex h-10 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-sm">
+                <Phone size={15} aria-hidden /> {client.phone}
+              </a>
+            )}
+            {client.email && (
+              <a href={`mailto:${client.email}`} dir="ltr" className="flex h-10 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-sm">
+                <Mail size={15} aria-hidden /> {client.email}
+              </a>
+            )}
+          </div>
+        )}
+        {client.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{client.notes}</p>}
+
+        <div className="mt-4 flex gap-2">
+          <SecondaryLink href={`/clients/${id}/edit`}>
+            <Pencil size={16} aria-hidden />
+            {t.app.edit}
+          </SecondaryLink>
+          <form action={setClientArchived.bind(null, id, !archived)}>
+            <button type="submit" className="flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-muted">
+              {archived ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
+              {archived ? t.clients.unarchive : t.clients.archive}
+            </button>
+          </form>
+        </div>
+      </Card>
+
+      <nav aria-label={t.clients.title} className="grid grid-cols-4 gap-1 rounded-2xl bg-surface p-1">
+        {TABS.map((key) => (
+          <Link
+            key={key}
+            href={`/clients/${id}?tab=${key}`}
+            aria-current={tab === key ? "page" : undefined}
+            className={`flex h-10 items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors ${
+              tab === key ? "bg-blue text-paper" : "text-muted"
+            }`}
+          >
+            {t.clients.tabs[key]}
+            {counts[key] ? <span className="text-[10px] opacity-70">{counts[key]}</span> : null}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "work" && (
+        <section className="space-y-3">
+          <div className="flex justify-end">
+            <SecondaryLink href={`/clients/${id}/engagements/new`}>
+              <Plus size={16} aria-hidden />
+              {t.engagements.new}
+            </SecondaryLink>
+          </div>
+          {client.engagements.length === 0 ? (
+            <Empty title={t.engagements.empty} hint={t.engagements.emptyHint} />
+          ) : (
+            client.engagements.map((e) => (
+              <Link
+                key={e.id}
+                href={`/engagements/${e.id}/edit`}
+                className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-surface-2"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{e.title}</p>
+                    <p className="text-xs text-muted">
+                      {t.enums.engagementType[e.type]}
+                      {e.size ? ` · ${t.enums.engagementSize[e.size]}` : ""} · {formatDate(e.occurredOn, lang)}
+                    </p>
+                  </div>
+                  <div className="text-end">
+                    <p className="font-bold">{formatMoney(e.price, e.currency, lang)}</p>
+                    <Badge tone={e.status === "delivered" ? "good" : e.status === "cancelled" ? "neutral" : "info"}>
+                      {t.enums.engagementStatus[e.status]}
+                    </Badge>
+                  </div>
+                </div>
+                {e.scopeNotes && <p className="mt-2 line-clamp-2 text-xs text-muted">{e.scopeNotes}</p>}
+              </Link>
+            ))
+          )}
+        </section>
+      )}
+
+      {tab === "assets" && (
+        <section className="space-y-3">
+          <div className="flex justify-end">
+            <SecondaryLink href={`/clients/${id}/assets/new`}>
+              <Plus size={16} aria-hidden />
+              {t.assets.new}
+            </SecondaryLink>
+          </div>
+          {client.assets.length === 0 ? (
+            <Empty title={t.assets.empty} hint={t.assets.emptyHint} />
+          ) : (
+            client.assets.map((a) => (
+              <div key={a.id} className="rounded-2xl border border-line bg-surface p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <Link href={`/assets/${a.id}/edit`} className="min-w-0">
+                    <p className="truncate font-bold">{a.name}</p>
+                    <p className="text-xs text-muted">
+                      {t.enums.assetKind[a.kind]}
+                      {a.server ? ` · ${a.server.name}` : ""}
+                      {a.provider ? ` · ${a.provider}` : ""}
+                    </p>
+                  </Link>
+                  <Badge tone={a.status === "active" ? "good" : a.status === "expired" ? "bad" : "warn"}>
+                    {t.enums.assetStatus[a.status]}
+                  </Badge>
+                </div>
+                {a.url && (
+                  <a href={a.url} target="_blank" rel="noreferrer" dir="ltr" className="mt-2 inline-flex items-center gap-1 text-xs text-blue-tint">
+                    {a.url.replace(/^https?:\/\//, "")} <ExternalLink size={12} aria-hidden />
+                  </a>
+                )}
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {tab === "renewals" && (
+        <section className="space-y-3">
+          <div className="flex justify-end">
+            <SecondaryLink href={`/renewals/new?client=${id}`}>
+              <Plus size={16} aria-hidden />
+              {t.renewals.new}
+            </SecondaryLink>
+          </div>
+          {client.renewals.length === 0 ? (
+            <Empty title={t.renewals.empty} hint={t.renewals.emptyHint} />
+          ) : (
+            client.renewals.map((r) => (
+              <RenewalCard
+                key={r.id}
+                r={{ ...r, client: null, dueAt: r.cycles[0]?.dueAt ?? null }}
+                t={t}
+                lang={lang}
+                alertDays={days}
+                back={here}
+                showClient={false}
+              />
+            ))
+          )}
+        </section>
+      )}
+
+      {tab === "money" && <Empty title={t.money.empty} hint={t.clients.moneyLater} />}
+    </div>
+  );
+}

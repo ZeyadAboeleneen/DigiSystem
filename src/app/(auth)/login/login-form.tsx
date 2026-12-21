@@ -1,26 +1,31 @@
 "use client";
 
 import { useActionState } from "react";
+import type { Dict } from "@/i18n/en";
 import { checkCode, sendCode, type LoginState } from "./actions";
 
 const initial: LoginState = { step: "email", email: "" };
 
-export function LoginForm() {
+const inputClass =
+  "w-full rounded-2xl border border-line bg-surface-2 px-4 text-paper placeholder:text-muted/50 focus:border-blue-tint focus:outline-none";
+const buttonClass =
+  "h-14 w-full rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-60";
+
+export function LoginForm({ t }: { t: Dict["auth"] }) {
   const [sendState, sendAction, sending] = useActionState(sendCode, initial);
+
   if (sendState.step === "code") {
-    return (
-      <CodeStep key={sendState.email} email={sendState.email} onBack={() => location.reload()} />
-    );
+    return <CodeStep key={sendState.email} email={sendState.email} t={t} />;
   }
 
   return (
     <form action={sendAction} className="space-y-4" noValidate>
       <div className="space-y-2">
         <label htmlFor="email" className="block text-sm font-semibold">
-          الإيميل
+          {t.email}
         </label>
         <p id="email-hint" className="text-xs text-muted">
-          هيوصلك عليه كود من 6 أرقام.
+          {t.emailHint}
         </p>
         <input
           id="email"
@@ -34,7 +39,7 @@ export function LoginForm() {
           aria-describedby="email-hint email-error"
           aria-invalid={Boolean(sendState.error)}
           placeholder="name@gmail.com"
-          className="h-14 w-full rounded-2xl border border-line bg-surface-2 px-4 text-left text-base text-paper placeholder:text-muted/60 focus:border-blue-tint focus:outline-none"
+          className={`${inputClass} h-14 text-start text-base`}
         />
         {sendState.error && (
           <p id="email-error" role="alert" className="text-sm text-danger">
@@ -42,28 +47,29 @@ export function LoginForm() {
           </p>
         )}
       </div>
-      <button
-        type="submit"
-        disabled={sending}
-        className="h-14 w-full rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-60"
-      >
-        {sending ? "بنبعت الكود…" : "ابعتلي كود الدخول"}
+      <button type="submit" disabled={sending} className={buttonClass}>
+        {sending ? t.sending : t.sendCode}
       </button>
     </form>
   );
 }
 
-function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
+function CodeStep({ email, t }: { email: string; t: Dict["auth"] }) {
   const [state, action, checking] = useActionState(checkCode, { step: "code", email });
+  const [before, after] = t.codeHint.split("{email}");
 
   return (
     <form action={action} className="space-y-4" noValidate>
       <div className="space-y-2">
         <label htmlFor="code" className="block text-sm font-semibold">
-          كود الدخول
+          {t.code}
         </label>
         <p id="code-hint" className="text-xs text-muted">
-          بعتنا 6 أرقام على <span dir="ltr" className="text-paper">{email}</span> — صالحين 10 دقايق.
+          {before}
+          <span dir="ltr" className="text-paper">
+            {email}
+          </span>
+          {after}
         </p>
         <input
           id="code"
@@ -78,7 +84,7 @@ function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
           aria-describedby="code-hint code-error"
           aria-invalid={Boolean(state.error)}
           placeholder="••••••"
-          className="h-16 w-full rounded-2xl border border-line bg-surface-2 px-4 text-center text-3xl font-bold tracking-[0.5em] text-paper placeholder:text-muted/40 focus:border-blue-tint focus:outline-none"
+          className={`${inputClass} h-16 text-center text-3xl font-bold tracking-[0.5em]`}
         />
         {state.error && (
           <p id="code-error" role="alert" className="text-sm text-danger">
@@ -86,19 +92,15 @@ function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
           </p>
         )}
       </div>
-      <button
-        type="submit"
-        disabled={checking}
-        className="h-14 w-full rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-60"
-      >
-        {checking ? "بنتأكد…" : "ادخل"}
+      <button type="submit" disabled={checking} className={buttonClass}>
+        {checking ? t.checking : t.enter}
       </button>
       <button
         type="button"
-        onClick={onBack}
+        onClick={() => location.reload()}
         className="h-12 w-full rounded-2xl text-sm font-semibold text-blue-tint"
       >
-        غيّر الإيميل أو اطلب كود جديد
+        {t.changeEmail}
       </button>
     </form>
   );

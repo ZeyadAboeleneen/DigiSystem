@@ -1,0 +1,195 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+
+// One form component for every create/edit screen (spec §7.2):
+// optional fields are marked, format hints come first, fields validate inline on blur,
+// the server re-validates with the same rules, and typed values survive a failed save.
+
+export type FormState = { errors?: Record<string, string>; values?: Record<string, string> };
+
+export type FieldDef = {
+  name: string;
+  label: string;
+  type: "text" | "email" | "tel" | "url" | "textarea" | "select" | "date" | "money";
+  options?: { value: string; label: string }[];
+  optional?: boolean;
+  hint?: string;
+  placeholder?: string;
+  defaultValue?: string;
+  ltr?: boolean;
+  /** Show this field only when another field has (or lacks) a value. */
+  showWhen?: { field: string; is?: string; not?: string };
+  /** Two fields with half: true sit side by side. */
+  half?: boolean;
+};
+
+export type FormLabels = {
+  optional: string;
+  cancel: string;
+  saving: string;
+  errors: Record<string, string>;
+};
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+
+function normalizeNumber(v: string) {
+  return v
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[٬,\s]/g, "")
+    .replace(/٫/g, ".");
+}
+
+function checkField(f: FieldDef, value: string): string | null {
+  const v = value.trim();
+  if (!v) return f.optional || f.type === "select" ? null : "required";
+  if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "invalid_email";
+  if (f.type === "money" && !MONEY.test(normalizeNumber(v))) return "invalid_amount";
+  if (f.type === "date" && !DAY.test(v)) return "invalid_date";
+  if (f.type === "url" && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v)) return "invalid_url";
+  return null;
+}
+
+const control =
+  "w-full rounded-2xl border bg-surface-2 px-4 text-base text-paper placeholder:text-muted/50 focus:outline-none transition-colors";
+
+export function SmartForm({
+  action,
+  fields,
+  submitLabel,
+  labels,
+  cancelHref,
+}: {
+  action: (prev: FormState, data: FormData) => Promise<FormState>;
+  fields: FieldDef[];
+  submitLabel: string;
+  labels: FormLabels;
+  cancelHref?: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const [watched, setWatched] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? ""])),
+  );
+
+  const valueOf = (f: FieldDef) => state.values?.[f.name] ?? f.defaultValue ?? "";
+  const visible = (f: FieldDef) => {
+    if (!f.showWhen) return true;
+    const current = watched[f.showWhen.field] ?? "";
+    if (f.showWhen.is !== undefined) return current === f.showWhen.is;
+    if (f.showWhen.not !== undefined) return current !== f.showWhen.not;
+    return true;
+  };
+
+  const onBlur = (f: FieldDef, value: string) => {
+    const key = checkField(f, value);
+    setClientErrors((e) => {
+      const next = { ...e };
+      if (key) next[f.name] = labels.errors[key] ?? key;
+      else delete next[f.name];
+      return next;
+    });
+  };
+
+  const shown = fields.filter(visible);
+  const formError = state.errors?._form;
+
+  return (
+    <form action={formAction} className="space-y-5" noValidate>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+        {shown.map((f) => {
+          const id = `f-${f.name}`;
+          const error = clientErrors[f.name] ?? state.errors?.[f.name];
+          const describedBy = [f.hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(" ") || undefined;
+          const border = error ? "border-danger" : "border-line focus:border-blue-tint";
+          const common = {
+            id,
+            name: f.name,
+            defaultValue: valueOf(f),
+            "aria-invalid": Boolean(error),
+            "aria-describedby": describedBy,
+            dir: f.ltr ? ("ltr" as const) : undefined,
+          };
+
+          return (
+            <div key={`${f.name}-${valueOf(f)}`} className={f.half ? "col-span-1" : "col-span-2"}>
+              <label htmlFor={id} className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold">
+                {f.label}
+                {f.optional && <span className="text-xs font-normal text-muted">({labels.optional})</span>}
+              </label>
+              {f.hint && (
+                <p id={`${id}-hint`} className="mb-1.5 text-xs text-muted">
+                  {f.hint}
+                </p>
+              )}
+
+              {f.type === "select" ? (
+                <select
+                  {...common}
+                  className={`${control} ${border} h-12 appearance-none`}
+                  onChange={(e) => setWatched((w) => ({ ...w, [f.name]: e.target.value }))}
+                >
+                  {f.optional && <option value="">—</option>}
+                  {f.options?.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : f.type === "textarea" ? (
+                <textarea
+                  {...common}
+                  rows={3}
+                  placeholder={f.placeholder}
+                  className={`${control} ${border} py-3`}
+                  onBlur={(e) => onBlur(f, e.target.value)}
+                />
+              ) : (
+                <input
+                  {...common}
+                  type={f.type === "money" ? "text" : f.type}
+                  inputMode={f.type === "money" ? "decimal" : f.type === "tel" ? "tel" : undefined}
+                  placeholder={f.placeholder}
+                  className={`${control} ${border} h-12 ${f.ltr || f.type === "money" ? "text-start" : ""}`}
+                  onBlur={(e) => onBlur(f, e.target.value)}
+                />
+              )}
+
+              {error && (
+                <p id={`${id}-err`} role="alert" className="mt-1.5 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {formError && (
+        <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {formError}
+        </p>
+      )}
+
+      <div className="sticky bottom-20 flex gap-3 bg-navy/90 py-3 backdrop-blur">
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-14 flex-1 rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-60"
+        >
+          {pending ? labels.saving : submitLabel}
+        </button>
+        {cancelHref && (
+          <Link
+            href={cancelHref}
+            className="flex h-14 items-center rounded-2xl border border-line px-5 text-sm font-semibold text-muted"
+          >
+            {labels.cancel}
+          </Link>
+        )}
+      </div>
+    </form>
+  );
+}

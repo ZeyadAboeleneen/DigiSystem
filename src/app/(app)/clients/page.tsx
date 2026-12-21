@@ -1,15 +1,91 @@
 import type { Metadata } from "next";
-import { Card, Empty, PageHeader } from "@/components/ui";
+import { Plus, Search } from "lucide-react";
+import { RecentClients } from "@/components/recent-clients";
+import { Badge, Card, Empty, PageHeader, PrimaryLink, RowLink } from "@/components/ui";
+import { db } from "@/lib/db";
+import { fmt } from "@/lib/format";
+import { getDict } from "@/lib/i18n";
+import { searchTokens } from "@/lib/text";
 
-export const metadata: Metadata = { title: "العملاء" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getDict()).clients.title };
+}
 
-export default function ClientsPage() {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const t = await getDict();
+  const q = ((await searchParams).q ?? "").slice(0, 80);
+  const tokens = searchTokens(q);
+
+  const [clients, all] = await Promise.all([
+    db.client.findMany({
+      where: tokens.length ? { AND: tokens.map((tok) => ({ searchText: { contains: tok } })) } : undefined,
+      orderBy: [{ status: "asc" }, { name: "asc" }],
+      include: { _count: { select: { engagements: true } } },
+      take: 200,
+    }),
+    q ? Promise.resolve([]) : db.client.findMany({ select: { id: true, name: true } }),
+  ]);
+
   return (
     <>
-      <PageHeader title="العملاء" subtitle="كل عميل وشغله وأصوله وفلوسه في مكان واحد." />
-      <div className="px-5">
+      <PageHeader
+        title={t.clients.title}
+        subtitle={t.clients.subtitle}
+        action={
+          <PrimaryLink href="/clients/new">
+            <Plus size={18} aria-hidden />
+            {t.clients.new}
+          </PrimaryLink>
+        }
+      />
+      <div className="space-y-4 px-5">
+        <form role="search" className="relative">
+          <label htmlFor="q" className="sr-only">
+            {t.clients.search}
+          </label>
+          <Search size={18} aria-hidden className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            id="q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={t.clients.search}
+            aria-describedby="q-hint"
+            className="h-12 w-full rounded-2xl border border-line bg-surface-2 ps-11 pe-4 text-base text-paper placeholder:text-muted/60 focus:border-blue-tint focus:outline-none"
+          />
+          <p id="q-hint" className="mt-1.5 text-xs text-muted">
+            {t.clients.searchHint}
+          </p>
+        </form>
+
+        {!q && <RecentClients clients={all} title={t.clients.recent} />}
+
         <Card>
-          <Empty title="لسه مفيش عملاء" hint="إضافة العملاء والشغل والأصول جاية في Phase 1." />
+          {clients.length === 0 ? (
+            q ? (
+              <Empty title={fmt(t.clients.noMatch, { q })} />
+            ) : (
+              <Empty title={t.clients.empty} hint={t.clients.emptyHint} />
+            )
+          ) : (
+            <ul className="divide-y divide-line">
+              {clients.map((c) => (
+                <li key={c.id}>
+                  <RowLink href={`/clients/${c.id}`}>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{c.name}</p>
+                      <p className="truncate text-xs text-muted">
+                        {[c.company, fmt(t.clients.engagementsCount, { n: c._count.engagements })].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    {c.status !== "active" && (
+                      <Badge tone={c.status === "archived" ? "neutral" : "warn"}>{t.enums.clientStatus[c.status]}</Badge>
+                    )}
+                  </RowLink>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </>

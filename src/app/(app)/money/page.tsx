@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { Card, Empty, PageHeader } from "@/components/ui";
+import { getDict } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "الفلوس" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getDict()).money.title };
+}
 
-export default function MoneyPage() {
+export default async function Page() {
+  const t = (await getDict()).money;
   return (
     <>
-      <PageHeader title="الفلوس" subtitle="الدفعات والمصاريف والخزنة وتقفيل الشهر." />
+      <PageHeader title={t.title} subtitle={t.subtitle} />
       <div className="px-5">
         <Card>
-          <Empty title="لسه مفيش حركات" hint="المحافظ والدفعات والمصاريف وتقفيل الشهر جايين في Phase 2." />
+          <Empty title={t.empty} hint={t.emptyHint} />
         </Card>
       </div>
     </>

@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { Card, Empty, PageHeader } from "@/components/ui";
+import { getDict } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "ديڤو" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getDict()).divo.title };
+}
 
-export default function DivoPage() {
+export default async function Page() {
+  const t = (await getDict()).divo;
   return (
     <>
-      <PageHeader title="ديڤو" subtitle="اسأل عن الفلوس والتجديدات والعملاء — من الداتا الحقيقية بس." />
+      <PageHeader title={t.title} subtitle={t.subtitle} />
       <div className="px-5">
         <Card>
-          <Empty title="ديڤو لسه بيتجهز" hint="هيشتغل في Phase 4 بعد ما يبقى في داتا حقيقية يجاوب منها." />
+          <Empty title={t.empty} hint={t.emptyHint} />
         </Card>
       </div>
     </>

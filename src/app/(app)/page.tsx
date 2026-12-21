@@ -1,13 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, Receipt, RefreshCw, Settings } from "lucide-react";
+import { Plus, RefreshCw, Server, Settings } from "lucide-react";
+import { RenewalCard } from "@/components/renewal-card";
+import { RenewedNotice } from "@/components/renewed-notice";
 import { Card, Empty, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
+import { fmt } from "@/lib/format";
+import { getI18n } from "@/lib/i18n";
+import { dueSoon } from "@/lib/renewals";
 
-// Home — spec §7. Phase 0 shows the structure with honest empty states;
-// the numbers arrive with wallets (phase 2) and renewals (phase 1).
-export default async function HomePage() {
+// Home — spec §7. Due soon is live from Phase 1; cash and month figures arrive with
+// wallets and payments in Phase 2, and until then show "—" rather than invented numbers.
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ renewed?: string; next?: string }> }) {
   const partner = await requirePartner();
+  const sp = await searchParams;
+  const { t, lang } = await getI18n();
+  const h = t.home;
+  const { days, cycles } = await dueSoon(8);
 
   return (
     <div className="space-y-5 px-5 pt-5">
@@ -18,56 +27,75 @@ export default async function HomePage() {
           className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-muted"
         >
           <Settings size={18} aria-hidden />
-          الإعدادات
+          {t.nav.settings}
         </Link>
       </header>
 
-      <p className="text-sm text-muted">أهلاً {partner.name} 👋</p>
+      <p className="text-sm text-muted">{fmt(h.hello, { name: partner.name })}</p>
 
       <section
         aria-labelledby="cash-title"
         className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-linear-to-br from-blue/40 via-surface to-green/25 p-6"
       >
         <h1 id="cash-title" className="text-sm font-semibold text-paper/80">
-          معانا كام دلوقتي
+          {h.cashTitle}
         </h1>
         <p className="mt-2 text-4xl font-bold tracking-tight" aria-describedby="cash-empty">
-          —
+          {t.app.none}
         </p>
         <p id="cash-empty" className="mt-2 text-xs text-paper/70">
-          لسه مفيش محافظ متسجلة. الرصيد هيظهر لما تضيفوا المحافظ ورصيدها الافتتاحي.
+          {h.cashEmpty}
         </p>
         <dl className="mt-5 grid grid-cols-3 gap-2 text-center text-xs">
-          {["الخزنة", "للشركاء", "متاح"].map((label) => (
+          {[h.treasury, h.owedPartners, h.free].map((label) => (
             <div key={label} className="rounded-xl bg-navy/50 px-2 py-3">
               <dt className="text-paper/70">{label}</dt>
-              <dd className="mt-1 text-base font-bold">—</dd>
+              <dd className="mt-1 text-base font-bold">{t.app.none}</dd>
             </div>
           ))}
         </dl>
       </section>
 
       <div className="grid grid-cols-3 gap-3">
-        <QuickAction href="/money" icon={<Plus size={22} aria-hidden />} label="بيعة سريعة" primary />
-        <QuickAction href="/money" icon={<Receipt size={22} aria-hidden />} label="مصروف" />
-        <QuickAction href="/clients" icon={<RefreshCw size={22} aria-hidden />} label="تجديد" />
+        <QuickAction href="/clients/new" icon={<Plus size={22} aria-hidden />} label={h.newClient} primary />
+        <QuickAction href="/renewals/new" icon={<RefreshCw size={22} aria-hidden />} label={h.newRenewal} />
+        <QuickAction href="/settings/servers" icon={<Server size={22} aria-hidden />} label={h.servers} />
       </div>
 
+      <RenewedNotice renewalId={sp.renewed} next={sp.next} back="/" t={t} lang={lang} />
+
       <Card>
-        <SectionTitle>تجديدات قربت</SectionTitle>
-        <Empty title="مفيش تجديدات متسجلة" hint="أي تجديد ميعاده خلال 30 يوم هيظهر هنا، بالتكلفة والتحصيل جنب بعض." />
+        <SectionTitle
+          action={
+            <Link href="/renewals" className="text-xs font-semibold text-blue-tint">
+              {t.app.seeAll}
+            </Link>
+          }
+        >
+          {h.dueSoon}
+        </SectionTitle>
+        {cycles.length === 0 ? (
+          <Empty title={fmt(h.dueSoonEmpty, { days })} hint={h.dueSoonEmptyHint} />
+        ) : (
+          <div className="space-y-3">
+            {cycles.map((c) => (
+              <RenewalCard key={c.id} r={{ ...c.renewal, dueAt: c.dueAt }} t={t} lang={lang} alertDays={days} back="/" />
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card>
-        <SectionTitle>الشهر ده</SectionTitle>
+        <SectionTitle>{h.thisMonth}</SectionTitle>
         <dl className="grid grid-cols-3 gap-2 text-center">
-          {["الإيراد", "المصاريف", "الصافي"].map((label) => (
+          {[h.revenue, h.expenses, h.net].map((label) => (
             <div key={label}>
               <dt className="text-xs text-muted">{label}</dt>
-              <dd className="mt-1 text-lg font-bold">—</dd>
+              <dd className="mt-1 text-lg font-bold">{t.app.none}</dd>
             </div>
           ))}
         </dl>
+        <p className="mt-3 text-center text-xs text-muted">{h.moneyLater}</p>
       </Card>
     </div>
   );
@@ -87,7 +115,7 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className={`flex h-24 flex-col items-center justify-center gap-2 rounded-2xl text-sm font-bold transition active:scale-[0.97] ${
+      className={`flex h-24 flex-col items-center justify-center gap-2 rounded-2xl px-1 text-center text-sm font-bold transition active:scale-[0.97] ${
         primary ? "bg-green text-navy" : "border border-line bg-surface text-paper"
       }`}
     >
