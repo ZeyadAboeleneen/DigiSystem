@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/*
+  Digitiva OS theme — dark-first (spec §7.1).
+  Brand: Navy #0D1426, Blue #156FAC, Green #1BA556, Paper #FBFBFB.
+  Support tints from the mark: #11A2EB, #52D766.
+  Contrast on navy: paper 17:1, muted 7.3:1, blue-tint 6.4:1, green 5.7:1.
+  Digitiva Blue (#156FAC) is 3.4:1 on navy → fills and large elements only, never small text.
+  Red/amber are status-only additions.
+*/
+@theme {
+  --color-navy: #0d1426;
+  --color-surface: #131c33;
+  --color-surface-2: #1a2540;
+  --color-line: #26335a;
+  --color-paper: #fbfbfb;
+  --color-muted: #9aa6c1;
+
+  --color-blue: #156fac;
+  --color-blue-tint: #11a2eb;
+  --color-green: #1ba556;
+  --color-green-tint: #52d766;
+  --color-danger: #f26b6b;
+  --color-warn: #f5a524;
+
+  --font-sans: var(--font-poppins), var(--font-cairo), system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-navy);
+    color: var(--color-paper);
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1; /* aligned figures in money columns */
+  }
+  /* Visible keyboard focus on every interactive element (spec §7.2). */
+  :focus-visible {
+    outline: 2px solid var(--color-blue-tint);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+  ::selection {
+    background: var(--color-blue);
+    color: var(--color-paper);
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Subtle brand dot grid — at most one graphic element per screen. */
+@utility dot-grid {
+  background-image: radial-gradient(rgb(251 251 251 / 0.06) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Pulse to confirm an action on the element itself, instead of a toast. */
+@keyframes confirm-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(27 165 86 / 0.55); }
+  100% { box-shadow: 0 0 0 14px rgb(27 165 86 / 0); }
+}
+@utility animate-confirm {
+  animation: confirm-pulse 600ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

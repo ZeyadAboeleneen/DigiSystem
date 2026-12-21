@@ -1,0 +1,720 @@
+// Digitiva OS — data model. Source of truth: DIGITIVA_OS_SPEC.md §5 (v1.1).
+// Money: Decimal(14,2). FX: Decimal(12,4). Business dates are @db.Date.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── enums ─────────────────────────
+
+enum Currency {
+  EGP
+  USD
+}
+
+enum ClientStatus {
+  active
+  paused
+  archived
+}
+
+enum EngagementType {
+  website
+  system
+  both
+  invitation
+  other
+}
+
+enum EngagementSize {
+  small
+  medium
+  large
+}
+
+enum EngagementStatus {
+  lead
+  in_progress
+  delivered
+  cancelled
+}
+
+enum AssetKind {
+  website
+  system
+  domain
+  subscription
+  other
+}
+
+enum AssetStatus {
+  active
+  suspended
+  expired
+}
+
+enum RenewedBy {
+  digitiva
+  client
+}
+
+enum Cycle {
+  monthly
+  yearly
+}
+
+enum CycleStatus {
+  upcoming
+  due
+  paid_cost
+  collected
+  settled
+  skipped
+}
+
+enum WalletKind {
+  instapay
+  vodafone_cash
+  bank
+  cash
+  card
+  other
+}
+
+enum ChargedTo {
+  month
+  treasury
+}
+
+enum PayoutDirection {
+  out
+  in
+}
+
+enum LedgerKind {
+  share
+  payout
+  deposit
+  paid_personally
+  loan_to_company
+  loan_to_company_repaid
+  treasury_loan
+  treasury_loan_deducted
+  adjustment
+}
+
+enum TreasuryMoveKind {
+  opening
+  cut
+  deficit_cover
+  purchase
+  loan_out
+  loan_repaid
+  adjustment
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  paid
+  void
+}
+
+enum ContractStatus {
+  draft
+  sent
+  signed
+}
+
+// ───────────────────────── partners & auth ─────────────────────────
+
+model Partner {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  phone      String?
+  email      String    @unique
+  activeFrom DateTime  @map("active_from") @db.Date
+  activeTo   DateTime? @map("active_to") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  weights           PartnerWeight[]
+  ledger            PartnerLedger[]
+  sessions          Session[]
+  passkeys          Passkey[]
+  pushSubscriptions PushSubscription[]
+  wallets           Wallet[]          @relation("WalletHolder")
+  payouts           Payout[]
+  expensesPaid      Expense[]         @relation("ExpensePaidBy")
+  treasuryMoves     TreasuryMove[]
+  auditLog          AuditLog[]
+
+  @@map("partners")
+}
+
+model PartnerWeight {
+  id            String    @id @default(uuid()) @db.Uuid
+  partnerId     String    @map("partner_id") @db.Uuid
+  weight        Decimal   @db.Decimal(6, 2)
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner Partner @relation(fields: [partnerId], references: [id])
+
+  @@index([effectiveFrom])
+  @@map("partner_weights")
+}
+
+model PartnerLedger {
+  id           String     @id @default(uuid()) @db.Uuid
+  partnerId    String     @map("partner_id") @db.Uuid
+  kind         LedgerKind
+  amountEgp    Decimal    @map("amount_egp") @db.Decimal(14, 2) // signed
+  occurredOn   DateTime   @map("occurred_on") @db.Date
+  monthCloseId String?    @map("month_close_id") @db.Uuid
+  expenseId    String?    @map("expense_id") @db.Uuid
+  payoutId     String?    @map("payout_id") @db.Uuid
+  note         String?
+  createdBy    String?    @map("created_by") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner    Partner     @relation(fields: [partnerId], references: [id])
+  monthClose MonthClose? @relation(fields: [monthCloseId], references: [id])
+  expense    Expense?    @relation(fields: [expenseId], references: [id])
+  payout     Payout?     @relation(fields: [payoutId], references: [id])
+
+  @@index([partnerId, occurredOn])
+  @@map("partner_ledger")
+}
+
+model AuthCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  email     String
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  ip        String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@map("auth_codes")
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  partnerId  String   @map("partner_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash")
+  userAgent  String?  @map("user_agent")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Passkey {
+  id           String   @id @default(uuid()) @db.Uuid
+  partnerId    String   @map("partner_id") @db.Uuid
+  credentialId String   @unique @map("credential_id")
+  publicKey    Bytes    @map("public_key")
+  counter      BigInt   @default(0)
+  transports   String[]
+  deviceName   String?  @map("device_name")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@map("passkeys")
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  partnerId String   @map("partner_id") @db.Uuid
+  endpoint  String   @unique
+  keys      Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@map("push_subscriptions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  partnerId  String?  @map("partner_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  before     Json?
+  after      Json?
+  at         DateTime @default(now()) @db.Timestamptz
+
+  partner Partner? @relation(fields: [partnerId], references: [id])
+
+  @@index([entityType, entityId])
+  @@map("audit_log")
+}
+
+// ───────────────────────── clients & work ─────────────────────────
+
+model Client {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  company     String?
+  phone       String?
+  email       String?
+  firstWorkAt DateTime?    @map("first_work_at") @db.Date
+  status      ClientStatus @default(active)
+  notes       String?
+  searchText  String       @default("") @map("search_text") // normalized Arabic/English
+  createdBy   String?      @map("created_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  engagements Engagement[]
+  assets      Asset[]
+  renewals    Renewal[]
+  payments    Payment[]
+  invoices    Invoice[]
+  contracts   Contract[]
+
+  @@index([searchText])
+  @@map("clients")
+}
+
+model Engagement {
+  id          String           @id @default(uuid()) @db.Uuid
+  clientId    String           @map("client_id") @db.Uuid
+  type        EngagementType
+  title       String
+  scopeNotes  String?          @map("scope_notes")
+  size        EngagementSize?
+  price       Decimal          @db.Decimal(14, 2)
+  currency    Currency         @default(EGP)
+  deliveredAt DateTime?        @map("delivered_at") @db.Date
+  status      EngagementStatus @default(in_progress)
+  occurredOn  DateTime         @map("occurred_on") @db.Date
+  createdBy   String?          @map("created_by") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  client    Client     @relation(fields: [clientId], references: [id])
+  assets    Asset[]
+  renewals  Renewal[]
+  payments  Payment[]
+  invoices  Invoice[]
+  contracts Contract[]
+
+  @@index([clientId])
+  @@index([type, size])
+  @@map("engagements")
+}
+
+model Server {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  provider     String?
+  ip           String?
+  region       String?
+  monthlyCost  Decimal  @default(0) @map("monthly_cost") @db.Decimal(14, 2)
+  costCurrency Currency @default(EGP) @map("cost_currency")
+  notes        String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  assets   Asset[]
+  renewals Renewal[]
+  expenses Expense[]
+
+  @@map("servers")
+}
+
+model Asset {
+  id           String      @id @default(uuid()) @db.Uuid
+  clientId     String      @map("client_id") @db.Uuid
+  engagementId String?     @map("engagement_id") @db.Uuid
+  kind         AssetKind
+  name         String
+  url          String?
+  serverId     String?     @map("server_id") @db.Uuid
+  provider     String?
+  status       AssetStatus @default(active)
+  notes        String?
+  occurredOn   DateTime    @map("occurred_on") @db.Date
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  client     Client      @relation(fields: [clientId], references: [id])
+  engagement Engagement? @relation(fields: [engagementId], references: [id])
+  server     Server?     @relation(fields: [serverId], references: [id])
+  renewals   Renewal[]
+
+  @@index([serverId])
+  @@index([clientId])
+  @@map("assets")
+}
+
+model Renewal {
+  id             String    @id @default(uuid()) @db.Uuid
+  name           String
+  vendor         String?
+  clientId       String?   @map("client_id") @db.Uuid
+  assetId        String?   @map("asset_id") @db.Uuid
+  engagementId   String?   @map("engagement_id") @db.Uuid
+  serverId       String?   @map("server_id") @db.Uuid
+  renewedBy      RenewedBy @map("renewed_by")
+  costAmount     Decimal   @default(0) @map("cost_amount") @db.Decimal(14, 2)
+  costCurrency   Currency  @default(EGP) @map("cost_currency")
+  clientPrice    Decimal   @default(0) @map("client_price") @db.Decimal(14, 2)
+  clientCurrency Currency  @default(EGP) @map("client_currency")
+  cycle          Cycle
+  active         Boolean   @default(true)
+  notes          String?
+  occurredOn     DateTime  @map("occurred_on") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  client     Client?        @relation(fields: [clientId], references: [id])
+  asset      Asset?         @relation(fields: [assetId], references: [id])
+  engagement Engagement?    @relation(fields: [engagementId], references: [id])
+  server     Server?        @relation(fields: [serverId], references: [id])
+  cycles     RenewalCycle[]
+
+  @@map("renewals")
+}
+
+model RenewalCycle {
+  id          String      @id @default(uuid()) @db.Uuid
+  renewalId   String      @map("renewal_id") @db.Uuid
+  periodStart DateTime    @map("period_start") @db.Date
+  dueAt       DateTime    @map("due_at") @db.Date
+  status      CycleStatus @default(upcoming)
+  notifiedAt  DateTime?   @map("notified_at") @db.Timestamptz
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  renewal  Renewal   @relation(fields: [renewalId], references: [id])
+  expenses Expense[]
+  payments Payment[]
+  invoices Invoice[]
+
+  @@unique([renewalId, periodStart])
+  @@index([dueAt])
+  @@map("renewal_cycles")
+}
+
+// ───────────────────────── money ─────────────────────────
+
+model Wallet {
+  id              String     @id @default(uuid()) @db.Uuid
+  name            String
+  kind            WalletKind
+  currency        Currency   @default(EGP)
+  holderPartnerId String?    @map("holder_partner_id") @db.Uuid // null = company
+  active          Boolean    @default(true)
+  openingBalance  Decimal    @default(0) @map("opening_balance") @db.Decimal(14, 2)
+  openingOn       DateTime   @map("opening_on") @db.Date
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  holder        Partner?   @relation("WalletHolder", fields: [holderPartnerId], references: [id])
+  payments      Payment[]
+  expenses      Expense[]
+  transfersOut  Transfer[] @relation("TransferFrom")
+  transfersIn   Transfer[] @relation("TransferTo")
+  payouts       Payout[]
+
+  @@map("wallets")
+}
+
+model Payment {
+  id             String    @id @default(uuid()) @db.Uuid
+  clientId       String    @map("client_id") @db.Uuid
+  engagementId   String?   @map("engagement_id") @db.Uuid
+  renewalCycleId String?   @map("renewal_cycle_id") @db.Uuid
+  invoiceId      String?   @map("invoice_id") @db.Uuid
+  walletId       String    @map("wallet_id") @db.Uuid
+  amount         Decimal   @db.Decimal(14, 2)
+  currency       Currency  @default(EGP)
+  fxRate         Decimal   @default(1) @map("fx_rate") @db.Decimal(12, 4)
+  amountEgp      Decimal   @map("amount_egp") @db.Decimal(14, 2)
+  receivedAt     DateTime  @map("received_at") @db.Date
+  methodNote     String?   @map("method_note")
+  note           String?
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  client       Client        @relation(fields: [clientId], references: [id])
+  engagement   Engagement?   @relation(fields: [engagementId], references: [id])
+  renewalCycle RenewalCycle? @relation(fields: [renewalCycleId], references: [id])
+  invoice      Invoice?      @relation(fields: [invoiceId], references: [id])
+  wallet       Wallet        @relation(fields: [walletId], references: [id])
+
+  @@index([receivedAt])
+  @@index([clientId])
+  @@map("payments")
+}
+
+model Expense {
+  id              String    @id @default(uuid()) @db.Uuid
+  category        String
+  payee           String?
+  amount          Decimal   @db.Decimal(14, 2)
+  currency        Currency  @default(EGP)
+  fxRate          Decimal   @default(1) @map("fx_rate") @db.Decimal(12, 4)
+  amountEgp       Decimal   @map("amount_egp") @db.Decimal(14, 2)
+  paidAt          DateTime  @map("paid_at") @db.Date
+  paidFromWalletId String?  @map("paid_from_wallet_id") @db.Uuid
+  paidByPartnerId String?   @map("paid_by_partner_id") @db.Uuid
+  chargedTo       ChargedTo @default(month) @map("charged_to")
+  renewalCycleId  String?   @map("renewal_cycle_id") @db.Uuid
+  serverId        String?   @map("server_id") @db.Uuid
+  note            String?
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  paidFromWallet Wallet?         @relation(fields: [paidFromWalletId], references: [id])
+  paidByPartner  Partner?        @relation("ExpensePaidBy", fields: [paidByPartnerId], references: [id])
+  renewalCycle   RenewalCycle?   @relation(fields: [renewalCycleId], references: [id])
+  server         Server?         @relation(fields: [serverId], references: [id])
+  ledger         PartnerLedger[]
+  treasuryMoves  TreasuryMove[]
+
+  @@index([paidAt])
+  @@map("expenses")
+}
+
+model Transfer {
+  id           String    @id @default(uuid()) @db.Uuid
+  fromWalletId String    @map("from_wallet_id") @db.Uuid
+  toWalletId   String    @map("to_wallet_id") @db.Uuid
+  amount       Decimal   @db.Decimal(14, 2)
+  currency     Currency  @default(EGP)
+  fxRate       Decimal   @default(1) @map("fx_rate") @db.Decimal(12, 4)
+  amountEgp    Decimal   @map("amount_egp") @db.Decimal(14, 2)
+  fee          Decimal   @default(0) @db.Decimal(14, 2)
+  occurredOn   DateTime  @map("occurred_on") @db.Date
+  note         String?
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz
+  createdBy    String?   @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  fromWallet Wallet @relation("TransferFrom", fields: [fromWalletId], references: [id])
+  toWallet   Wallet @relation("TransferTo", fields: [toWalletId], references: [id])
+
+  @@index([occurredOn])
+  @@map("transfers")
+}
+
+model Payout {
+  id         String          @id @default(uuid()) @db.Uuid
+  partnerId  String          @map("partner_id") @db.Uuid
+  walletId   String          @map("wallet_id") @db.Uuid
+  direction  PayoutDirection @default(out)
+  amount     Decimal         @db.Decimal(14, 2)
+  currency   Currency        @default(EGP)
+  fxRate     Decimal         @default(1) @map("fx_rate") @db.Decimal(12, 4)
+  amountEgp  Decimal         @map("amount_egp") @db.Decimal(14, 2)
+  occurredOn DateTime        @map("occurred_on") @db.Date
+  note       String?
+  deletedAt  DateTime?       @map("deleted_at") @db.Timestamptz
+  createdBy  String?         @map("created_by") @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner Partner         @relation(fields: [partnerId], references: [id])
+  wallet  Wallet          @relation(fields: [walletId], references: [id])
+  ledger  PartnerLedger[]
+
+  @@index([occurredOn])
+  @@map("payouts")
+}
+
+model TreasuryMove {
+  id           String           @id @default(uuid()) @db.Uuid
+  kind         TreasuryMoveKind
+  amountEgp    Decimal          @map("amount_egp") @db.Decimal(14, 2) // signed
+  occurredOn   DateTime         @map("occurred_on") @db.Date
+  partnerId    String?          @map("partner_id") @db.Uuid
+  monthCloseId String?          @map("month_close_id") @db.Uuid
+  expenseId    String?          @map("expense_id") @db.Uuid
+  note         String?
+  createdBy    String?          @map("created_by") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner    Partner?    @relation(fields: [partnerId], references: [id])
+  monthClose MonthClose? @relation(fields: [monthCloseId], references: [id])
+  expense    Expense?    @relation(fields: [expenseId], references: [id])
+
+  @@index([occurredOn])
+  @@map("treasury_moves")
+}
+
+model TreasuryPct {
+  id            String   @id @default(uuid()) @db.Uuid
+  pct           Decimal  @db.Decimal(5, 2)
+  effectiveFrom DateTime @unique @map("effective_from") @db.Date
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("treasury_pct")
+}
+
+model MonthClose {
+  id               String    @id @default(uuid()) @db.Uuid
+  month            DateTime  @unique @db.Date // first day of the month
+  revenueEgp       Decimal   @map("revenue_egp") @db.Decimal(14, 2)
+  expensesEgp      Decimal   @map("expenses_egp") @db.Decimal(14, 2)
+  netEgp           Decimal   @map("net_egp") @db.Decimal(14, 2)
+  treasuryPct      Decimal   @map("treasury_pct") @db.Decimal(5, 2)
+  treasuryCutEgp   Decimal   @map("treasury_cut_egp") @db.Decimal(14, 2)
+  deficitEgp       Decimal   @default(0) @map("deficit_egp") @db.Decimal(14, 2)
+  distributableEgp Decimal   @map("distributable_egp") @db.Decimal(14, 2)
+  snapshot         Json
+  closedAt         DateTime  @default(now()) @map("closed_at") @db.Timestamptz
+  closedBy         String    @map("closed_by") @db.Uuid
+  reopenedAt       DateTime? @map("reopened_at") @db.Timestamptz
+  reopenReason     String?   @map("reopen_reason")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  ledger        PartnerLedger[]
+  treasuryMoves TreasuryMove[]
+
+  @@map("month_closes")
+}
+
+model FxRate {
+  id        String   @id @default(uuid()) @db.Uuid
+  date      DateTime @unique @db.Date
+  usdEgp    Decimal  @map("usd_egp") @db.Decimal(12, 4)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("fx_rates")
+}
+
+// ───────────────────────── documents ─────────────────────────
+
+model Invoice {
+  id             String        @id @default(uuid()) @db.Uuid
+  number         String        @unique // DGV-YYYY-NNNN
+  year           Int
+  seq            Int
+  clientId       String        @map("client_id") @db.Uuid
+  engagementId   String?       @map("engagement_id") @db.Uuid
+  renewalCycleId String?       @map("renewal_cycle_id") @db.Uuid
+  currency       Currency      @default(EGP)
+  issuedAt       DateTime      @map("issued_at") @db.Date
+  dueAt          DateTime      @map("due_at") @db.Date
+  status         InvoiceStatus @default(draft)
+  total          Decimal       @db.Decimal(14, 2)
+  note           String?
+  createdBy      String?       @map("created_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  client       Client        @relation(fields: [clientId], references: [id])
+  engagement   Engagement?   @relation(fields: [engagementId], references: [id])
+  renewalCycle RenewalCycle? @relation(fields: [renewalCycleId], references: [id])
+  lines        InvoiceLine[]
+  payments     Payment[]
+
+  @@unique([year, seq])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  invoiceId   String   @map("invoice_id") @db.Uuid
+  description String
+  qty         Decimal  @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(14, 2)
+  total       Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_lines")
+}
+
+model ContractTemplate {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  body      String // HTML with {{fields}}
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  contracts Contract[]
+
+  @@map("contract_templates")
+}
+
+model Contract {
+  id            String         @id @default(uuid()) @db.Uuid
+  clientId      String         @map("client_id") @db.Uuid
+  engagementId  String?        @map("engagement_id") @db.Uuid
+  templateId    String?        @map("template_id") @db.Uuid
+  status        ContractStatus @default(draft)
+  fileUrl       String?        @map("file_url")
+  signedFileUrl String?        @map("signed_file_url")
+  signedAt      DateTime?      @map("signed_at") @db.Date
+  occurredOn    DateTime       @map("occurred_on") @db.Date
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  client     Client            @relation(fields: [clientId], references: [id])
+  engagement Engagement?       @relation(fields: [engagementId], references: [id])
+  template   ContractTemplate? @relation(fields: [templateId], references: [id])
+
+  @@map("contracts")
+}
+
+// ───────────────────────── system ─────────────────────────
+
+model Notification {
+  id         String    @id @default(uuid()) @db.Uuid
+  kind       String
+  entityType String    @map("entity_type")
+  entityId   String    @map("entity_id")
+  cycleKey   String    @map("cycle_key")
+  dueAt      DateTime? @map("due_at") @db.Date
+  readAt     DateTime? @map("read_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([kind, entityId, cycleKey])
+  @@map("notifications")
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("settings")
+}

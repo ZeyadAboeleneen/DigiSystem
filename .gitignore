@@ -28,3 +28,9 @@ Thumbs.db
 *.xls
 *.csv
 data/
+
+# generated
+src/generated/
+next-env.d.ts
+*.tsbuildinfo
+.claude/settings.local.json
