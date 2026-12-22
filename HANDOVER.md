@@ -30,7 +30,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 2. **Try DIVO with a real key:** put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
 3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
 4. **Import the 2026 data** once the real database exists: see "Importing the 2026 data" below. Its open questions are answered. The workbook and the file made from it are **never** committed.
-5. **Deployment, last:** the files are ready in `deploy/` (Dockerfile, Compose, nginx block, backup and restore scripts); follow [deploy/DEPLOY.md](deploy/DEPLOY.md). Still needs the subdomain and the SMTP sender. The Docker image itself has not been built yet (no Docker on the machine that wrote it): the first `docker compose … up --build` on the server is its first build, so read its output.
+5. **Deployment, last:** the files are ready in `deploy/` (Dockerfile, Compose, nginx block, backup and restore scripts); follow [deploy/DEPLOY.md](deploy/DEPLOY.md). The address is `os.digitivaa.com` and the sender is `digitivaa@gmail.com`; still needs the DNS record and a Gmail App Password (both at the top of DEPLOY.md). The Docker image itself has not been built yet (no Docker on the machine that wrote it): the first `docker compose … up --build` on the server is its first build, so read its output.
 
 ### Small known gaps (not blocking)
 
@@ -119,6 +119,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Rawan (with Claude) · Address (`os.digitivaa.com`) and login-code sender (`digitivaa@gmail.com`) decided and written into `deploy/` and the spec. Nothing deployed. `os.digitivaa.com` has no DNS record yet.
 
 - 2026-12-22 · Rawan (with Claude) · Opening money on 2026-12-01 confirmed as 0. `data/import-2026.json` is final and ran end to end on a throwaway database: partners and treasury at zero, cash equals December's income. Left: the real run, after deployment, and entering December's expenses (the workbook has none).
 

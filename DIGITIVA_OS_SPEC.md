@@ -507,7 +507,7 @@ Client portal and client logins · online payments · native apps · inventory �
 1. ~~USD rate~~ → entered manually, pre-filled with the last rate.
 2. ~~First contract template~~ → the DigiSpace license contract.
 3. ~~Invoice numbering~~ → `DGV-YYYY-NNNN`.
-4. The subdomain, and the SMTP sender for login codes. Needed before deployment.
+4. ~~The subdomain, and the SMTP sender for login codes~~ → `os.digitivaa.com`, `digitivaa@gmail.com`.
 5. The wallet list and each wallet's opening balance. Needed in phase 2.
 6. The questions in the 2026 data workbook. Needed before import.
 

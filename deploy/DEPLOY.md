@@ -1,7 +1,11 @@
 # Deploying Digitiva OS
 
-**Not yet.** Deployment comes last, after the 2026 import (see HANDOVER.md). This is the runbook for that day.
-It needs two answers first (spec §15 Q4): the **subdomain**, and the **SMTP sender** for login codes.
+Not deployed yet. This is the runbook for that day; the 2026 data is imported right after it, on the real database (below).
+The address is **os.digitivaa.com** and login codes are sent from **digitivaa@gmail.com** (decided 2026-12-22).
+
+Before starting, the partners do two things themselves:
+1. **DNS:** the domain's DNS is at Hostinger. Add an `A` record: name `os`, value = the server's IP. Check with `nslookup os.digitivaa.com`; certbot fails until it resolves.
+2. **Gmail App Password:** on digitivaa@gmail.com, turn on 2-Step Verification, then create an App Password at myaccount.google.com/apppasswords. It is typed into `.env` on the server only. The normal Gmail password does not work.
 
 What runs: two containers (the app and its own Postgres 16) from `deploy/docker-compose.yml`, behind the
 server's existing nginx as one new server block. Nothing else on the server changes. The app is reachable
@@ -30,8 +34,11 @@ Fill in `.env`:
 | `APP_PORT` | `3100`, or another free port (then change the nginx block too) |
 | `PARTNERS` | the three partners' **real** emails |
 | `AUTH_SECRET` | `openssl rand -hex 32` |
-| `APP_URL` | `https://<subdomain>` exactly. Passkeys break if this is wrong |
-| `SMTP_*`, `MAIL_FROM` | the sender for login codes |
+| `APP_URL` | `https://os.digitivaa.com` exactly. Passkeys break if this is wrong |
+| `SMTP_HOST`, `SMTP_PORT` | `smtp.gmail.com`, `465` |
+| `SMTP_USER` | `digitivaa@gmail.com` |
+| `SMTP_PASS` | the Gmail App Password, 16 letters without spaces |
+| `MAIL_FROM` | `Digitiva OS <digitivaa@gmail.com>` |
 | `VAPID_*` | `npx web-push generate-vapid-keys` (once; changing them drops every phone's push) |
 | `ANTHROPIC_API_KEY` | for DIVO; leave empty and DIVO says it isn't connected |
 | `DATABASE_URL`, `STORAGE_DIR`, `CHROMIUM_PATH` | leave; Compose sets them |
