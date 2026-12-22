@@ -27,7 +27,7 @@ export default async function PartnersPage() {
                 href={`/money/partners/${p.id}`}
                 title={p.name}
                 sub={[
-                  p.lentCompany ? `${pt.lentCompany}: ${formatMoney(p.lentCompany / 100, "EGP", lang)}` : p.balance >= 0 ? pt.positive : pt.negative,
+                  p.lentCompany ? `${pt.lentCompany}: ${formatMoney(p.lentCompany / 100, "EGP", lang)}` : p.balance === 0 ? pt.settled : p.balance > 0 ? pt.positive : pt.negative,
                   p.owesTreasury ? `${pt.owesTreasury}: ${formatMoney(p.owesTreasury / 100, "EGP", lang)}` : null,
                 ].filter(Boolean).join(" · ")}
                 amount={<Amount p={p.balance} lang={lang} tone />}

@@ -34,6 +34,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 
 ### Small known gaps (not blocking)
 
+- Business details (used on invoices) and expense categories have no edit screen yet; the spec lists both under Settings (§7). They come from `prisma/seed.ts`.
 - In the partner history, reversal rows from a reopen made before 2026-12-21 are dated the 1st of the month. New ones are dated the month's last day. This only affects old local test data.
 
 ---
@@ -119,6 +120,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Rawan (with Claude) · Partner accounts completed: "My account" on Home, and on each partner's page how the balance adds up, this month's share so far, and company money held in their own accounts. Settings can sign out all other devices (spec §9, was missing). Notes the app writes ("Close 2026-11") now show in the reader's language. Tested as all three partners on a throwaway database, including one who owes money. All partners can still see each other's accounts, as the spec says (§1). Deployment waits for the DNS record, the Gmail App Password, the partners' emails and SSH access.
 
 - 2026-12-22 · Rawan (with Claude) · Address (`os.digitivaa.com`) and login-code sender (`digitivaa@gmail.com`) decided and written into `deploy/` and the spec. Nothing deployed. `os.digitivaa.com` has no DNS record yet.
 

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Bell, Check, FileSignature, LogOut, ScanFace, Server } from "lucide-react";
 import { Card, RowLink, PageHeader, SectionTitle } from "@/components/ui";
 import { setLanguage } from "@/lib/actions";
-import { requirePartner } from "@/lib/auth";
+import { otherSessions, requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { fmt } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
-import { logout } from "./actions";
+import { logout, logoutOthers } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getI18n()).t.settings.title };
@@ -20,9 +21,10 @@ export default async function SettingsPage() {
   const me = await requirePartner();
   const { t, lang } = await getI18n();
   const s = t.settings;
-  const [partners, business] = await Promise.all([
+  const [partners, business, others] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
     db.setting.findUnique({ where: { key: "business" } }),
+    otherSessions(me.id),
   ]);
   const biz = (business?.value ?? {}) as Record<string, string>;
 
@@ -124,6 +126,19 @@ export default async function SettingsPage() {
               </div>
             ))}
           </dl>
+        </Card>
+
+        <Card>
+          <SectionTitle>{s.devices}</SectionTitle>
+          <p className="text-sm text-muted">{others > 0 ? fmt(s.devicesOther, { n: others }) : s.devicesNone}</p>
+          {others > 0 && (
+            <form action={logoutOthers}>
+              <button type="submit" className="mt-3 h-12 w-full rounded-2xl border border-line text-sm font-bold">
+                {s.devicesOut}
+              </button>
+            </form>
+          )}
+          <p className="mt-2 text-xs text-muted">{s.devicesHint}</p>
         </Card>
 
         <form action={logout}>

@@ -165,6 +165,18 @@ export async function requirePartner() {
   return partner;
 }
 
+/** How many other devices this partner is signed in on. */
+export async function otherSessions(partnerId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return db.session.count({ where: { partnerId, expiresAt: { gt: new Date() }, ...(token ? { tokenHash: { not: hashToken(token) } } : {}) } });
+}
+
+/** Signs the partner out everywhere except this device (spec §9): for a lost or sold phone. */
+export async function destroyOtherSessions(partnerId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) await db.session.deleteMany({ where: { partnerId, tokenHash: { not: hashToken(token) } } });
+}
+
 export async function destroySession() {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;

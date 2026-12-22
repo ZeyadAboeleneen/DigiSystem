@@ -289,8 +289,12 @@ export function quickSaleFields(t: Dict, clients: Opt[], wallets: WalletOpt[]): 
   ];
 }
 
-/** A money row's note; an expense category key (used as a default note) shows as its name. */
+/** A money row's note; an expense category key (used as a default note) or a note the app wrote shows in the reader's language. */
 export function moneyNote(t: Dict, note: string | null | undefined): string | null {
   if (!note) return null;
+  // Notes the app itself writes when a month is closed or reopened, and by the 2026 import.
+  if (note === "Settled before the app started") return t.money.notes.settled;
+  const auto = /^(Close|Reopen) (\d{4}-\d{2})(?:: ([\s\S]*))?$/.exec(note);
+  if (auto) return [`${auto[1] === "Close" ? t.money.notes.close : t.money.notes.reopen} ${auto[2]}`, auto[3]].filter(Boolean).join(": ");
   return (t.enums.expenseCategory as Record<string, string>)[note] ?? note;
 }

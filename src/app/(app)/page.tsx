@@ -40,6 +40,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     : lastGate.reason === "order" && lastGate.month
       ? lastGate.month
       : null;
+  const mine = cash.partners.find((p) => p.id === partner.id);
   const hasWallets = cash.wallets.length > 0;
 
   return (
@@ -148,6 +149,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </ul>
         )}
       </section>
+
+      {mine && (
+        <Link
+          href={`/money/partners/${partner.id}`}
+          className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-3 transition active:scale-[0.99]"
+        >
+          <span>
+            <span className="block font-bold">{h.myAccount}</span>
+            <span className="block text-xs text-muted">{mine.balance === 0 ? h.mySettled : mine.balance > 0 ? h.myOwed : h.myOwe}</span>
+          </span>
+          <span className="text-lg font-bold">
+            <Amount p={Math.abs(mine.balance)} lang={lang} />
+          </span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-3 gap-3">
         <QuickAction href="/money/quick-sale" icon={<Zap size={22} aria-hidden />} label={h.quickSale} primary />

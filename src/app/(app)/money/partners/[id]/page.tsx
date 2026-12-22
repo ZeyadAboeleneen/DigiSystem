@@ -5,10 +5,10 @@ import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from "lucide-reac
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
-import { fmt, formatDate, formatMoney } from "@/lib/format";
-import { moneyNote } from "@/lib/fields";
+import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/format";
+import { moneyNote, walletLabel } from "@/lib/fields";
 import { getI18n } from "@/lib/i18n";
-import { partnerPositions, pi } from "@/lib/money";
+import { currentMonth, partnerPositions, pi, planClose, walletsWithBalances } from "@/lib/money";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const p = await db.partner.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
@@ -22,7 +22,23 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
   const pt = t.money.partners;
   const position = (await partnerPositions()).find((p) => p.id === id);
   if (!position) notFound();
-  const ledger = await db.partnerLedger.findMany({ where: { partnerId: id }, orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }], take: 100 });
+  const ledger = await db.partnerLedger.findMany({ where: { partnerId: id }, orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }], take: 500 });
+
+  // Where the balance comes from: the whole ledger by kind, so these lines always add up to the balance.
+  const m = currentMonth();
+  const [totals, plan, wallets] = await Promise.all([
+    db.partnerLedger.groupBy({ by: ["kind"], where: { partnerId: id }, _sum: { amountEgp: true } }),
+    planClose(m),
+    walletsWithBalances(),
+  ]);
+  const ORDER = ["share", "paid_personally", "deposit", "loan_to_company_repaid", "payout", "treasury_loan_deducted", "treasury_loan", "loan_to_company", "adjustment"];
+  const summary = totals
+    .map((x) => ({ kind: x.kind, amount: pi(x._sum.amountEgp) }))
+    .filter((x) => x.amount !== 0)
+    .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const soFar = plan.locked ? undefined : plan.shares.find((s) => s.partnerId === id);
+  // Company money sitting in this partner's own accounts: not theirs, so it is not part of the balance.
+  const holding = wallets.filter((w) => w.holderPartnerId === id);
 
   const actions = [
     { href: `/money/payouts/new?partner=${id}&direction=out`, label: pt.payout, icon: ArrowUpFromLine },
@@ -38,7 +54,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
       <PageHeader title={position.name} back={{ href: "/money/partners", label: pt.title }} />
       <div className="space-y-4 px-5">
         <Card>
-          <p className="text-sm text-muted">{position.balance >= 0 ? pt.positive : pt.negative}</p>
+          <p className="text-sm text-muted">{position.balance === 0 ? pt.settled : position.balance > 0 ? pt.positive : pt.negative}</p>
           <p className="mt-1 text-3xl font-bold"><Amount p={position.balance} lang={lang} tone /></p>
           {(position.owesTreasury > 0 || position.lentCompany > 0) && (
             <dl className="mt-3 space-y-1 text-sm">
@@ -73,6 +89,46 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
             </Link>
           ))}
         </div>
+
+        {summary.length > 0 && (
+          <Card>
+            <SectionTitle>{pt.summary}</SectionTitle>
+            <dl className="divide-y divide-line text-sm">
+              {summary.map((x) => (
+                <div key={x.kind} className="flex justify-between gap-4 py-2">
+                  <dt className="text-muted">{t.enums.ledgerKind[x.kind]}</dt>
+                  <dd className="font-bold"><Amount p={x.amount} lang={lang} tone /></dd>
+                </div>
+              ))}
+              <div className="flex justify-between gap-4 py-2">
+                <dt className="font-semibold">{pt.balance}</dt>
+                <dd className="font-bold"><Amount p={position.balance} lang={lang} tone /></dd>
+              </div>
+            </dl>
+          </Card>
+        )}
+
+        {soFar && soFar.share > 0 && (
+          <Card>
+            <div className="flex justify-between gap-4 text-sm">
+              <span className="font-semibold">{fmt(pt.soFar, { month: formatMonth(m, lang) })}</span>
+              <span className="font-bold"><Amount p={soFar.share - soFar.deduction} lang={lang} /></span>
+            </div>
+            <p className="mt-1 text-xs text-muted">{pt.soFarHint}</p>
+          </Card>
+        )}
+
+        {holding.length > 0 && (
+          <Card>
+            <SectionTitle>{pt.holding}</SectionTitle>
+            <div className="divide-y divide-line">
+              {holding.map((w) => (
+                <MoneyRow key={w.id} href={`/money/wallets/${w.id}`} title={walletLabel(w)} amount={<Amount p={w.balance} currency={w.currency} lang={lang} tone />} />
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">{pt.holdingHint}</p>
+          </Card>
+        )}
 
         <Card>
           <SectionTitle>{pt.ledger}</SectionTitle>
