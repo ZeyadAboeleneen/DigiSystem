@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SectionTitle } from "@/components/ui";
+import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmt, formatMoney, formatMonth, parseDay, todayCairo, toDay } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
@@ -17,6 +18,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Spec §4.11 — one screen, a period picker, and only numbers that exist. */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ p?: string; m?: string; y?: string; from?: string; to?: string }> }) {
+  const me = await requirePartner();
   const sp = await searchParams;
   const { t, lang } = await getI18n();
   const rt = t.money.reports;
@@ -43,7 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     db.expense.aggregate({ where: { ...live, chargedTo: "month", paidAt: range }, _sum: { amountEgp: true } }),
     db.expense.aggregate({ where: { ...live, chargedTo: "treasury", paidAt: range }, _sum: { amountEgp: true } }),
     db.transfer.findMany({ where: { ...live, occurredOn: range, fee: { gt: 0 } }, select: { fee: true, fxRate: true } }),
-    db.monthClose.findMany({ where: { month: range, reopenedAt: null }, include: { ledger: { where: { kind: "share" }, include: { partner: { select: { name: true } } } } } }),
+    db.monthClose.findMany({ where: { month: range, reopenedAt: null }, include: { ledger: { where: { kind: "share", partnerId: me.id } } } }),
     db.payment.findMany({ where: { ...live, receivedAt: range }, include: { client: { select: { id: true, name: true } }, renewalCycle: { include: { renewal: true } } } }),
     latestFx(),
     db.renewal.findMany({ where: { active: true, renewedBy: "digitiva", costCurrency: "USD" }, include: { cycles: { where: { status: { in: ["upcoming", "due", "paid_cost", "collected"] } }, orderBy: { dueAt: "asc" }, take: 1 } } }),
@@ -59,8 +61,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const cut = closes.reduce((s, c) => s + pi(c.treasuryCutEgp), 0);
   const shortfall = closes.reduce((s, c) => s + pi(c.deficitEgp), 0);
   const distributable = closes.reduce((s, c) => s + pi(c.distributableEgp), 0);
-  const perPartner = new Map<string, number>();
-  for (const c of closes) for (const l of c.ledger) perPartner.set(l.partner.name, (perPartner.get(l.partner.name) ?? 0) + pi(l.amountEgp));
+  // Only the reader's own share: partner accounts are private.
+  const myShare = closes.reduce((s, c) => s + c.ledger.reduce((x, l) => x + pi(l.amountEgp), 0), 0);
 
   // Renewal margin, informational: one per collected cycle, same currency only.
   const margin = { EGP: 0, USD: 0 };
@@ -142,9 +144,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <div className={line}><dt className="text-muted">{rt.treasuryCut}</dt><dd className="font-bold"><Amount p={cut} lang={lang} /></dd></div>
             <div className={line}><dt className="text-muted">{rt.distributable}</dt><dd className="font-bold"><Amount p={distributable} lang={lang} /></dd></div>
             {shortfall > 0 && <div className={line}><dt className="text-muted">{rt.shortfall}</dt><dd className="font-bold"><Amount p={-shortfall} lang={lang} tone /></dd></div>}
-            {[...perPartner.entries()].map(([name, amount]) => (
-              <div key={name} className={line}><dt>{name}</dt><dd><Amount p={amount} lang={lang} /></dd></div>
-            ))}
+            <div className={line}><dt>{t.money.partners.myShare}</dt><dd><Amount p={myShare} lang={lang} /></dd></div>
           </dl>
           <p className="mt-2 text-xs text-muted">{fmt(rt.fromCloses, { n: closes.length })}</p>
         </Card>

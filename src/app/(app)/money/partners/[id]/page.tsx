@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Scale, SlidersHorizontal } from "lucide-react";
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SectionTitle } from "@/components/ui";
+import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { moneyNote, walletLabel } from "@/lib/fields";
 import { getI18n } from "@/lib/i18n";
 import { currentMonth, partnerPositions, pi, planClose, walletsWithBalances } from "@/lib/money";
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const p = await db.partner.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
-  return { title: p?.name ?? "—" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getI18n()).t.money.partners.title };
 }
 
 export default async function PartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // Private: another partner's account looks like a page that does not exist.
+  if (id !== (await requirePartner()).id) notFound();
   const { t, lang } = await getI18n();
   const noteText = (n: string | null) => moneyNote(t, n);
   const pt = t.money.partners;
@@ -41,8 +43,8 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
   const holding = wallets.filter((w) => w.holderPartnerId === id);
 
   const actions = [
-    { href: `/money/payouts/new?partner=${id}&direction=out`, label: pt.payout, icon: ArrowUpFromLine },
-    { href: `/money/payouts/new?partner=${id}&direction=in`, label: pt.deposit, icon: ArrowDownToLine },
+    { href: `/money/payouts/new?direction=out`, label: pt.payout, icon: ArrowUpFromLine },
+    { href: `/money/payouts/new?direction=in`, label: pt.deposit, icon: ArrowDownToLine },
     { href: `/money/partners/${id}/adjust`, label: pt.adjust, icon: SlidersHorizontal },
   ];
   // Rows that came from a payout open the payout; the rest are read-only history.
@@ -51,7 +53,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <PageHeader title={position.name} back={{ href: "/money/partners", label: pt.title }} />
+      <PageHeader title={pt.title} subtitle={position.name} back={{ href: "/money", label: t.money.title }} />
       <div className="space-y-4 px-5">
         <Card>
           <p className="text-sm text-muted">{position.balance === 0 ? pt.settled : position.balance > 0 ? pt.positive : pt.negative}</p>
@@ -148,6 +150,11 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
             </div>
           )}
         </Card>
+
+        <Link href="/money/partners/shares" className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-sm font-semibold">
+          <Scale className="size-4" aria-hidden />
+          {pt.shares}
+        </Link>
       </div>
     </>
   );

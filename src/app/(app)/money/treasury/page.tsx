@@ -4,6 +4,7 @@ import { HandCoins, PiggyBank, SlidersHorizontal } from "lucide-react";
 import { Amount, MoneyRow } from "@/components/money";
 import { SmartForm } from "@/components/smart-form";
 import { Card, Empty, Notice, PageHeader, SectionTitle } from "@/components/ui";
+import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formLabels, moneyNote } from "@/lib/fields";
 import { fmt, formatDate, parseDay, todayCairo } from "@/lib/format";
@@ -17,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function TreasuryPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const { done } = await searchParams;
+  const me = await requirePartner();
   const { t, lang } = await getI18n();
   const noteText = (n: string | null) => moneyNote(t, n);
   const tt = t.money.treasury;
@@ -32,7 +34,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
       take: 100,
     }),
   ]);
-  const loans = partners.filter((p) => p.owesTreasury > 0);
+  const loans = partners.filter((p) => p.id === me.id && p.owesTreasury > 0);
   const actions = [
     { href: "/money/treasury/loan", label: tt.loan, icon: HandCoins },
     { href: "/money/treasury/adjust?kind=opening", label: tt.opening, icon: PiggyBank },
@@ -108,15 +110,19 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
             <Empty title={tt.noMoves} />
           ) : (
             <div className="divide-y divide-line">
-              {moves.map((mv) => (
+              {moves.map((mv) => {
+                // The treasury is shared, so every move shows; whose loan it is stays private.
+                const other = !!mv.partnerId && mv.partnerId !== me.id;
+                return (
                 <MoneyRow
                   key={mv.id}
-                  href={mv.payoutId ? `/money/payouts/${mv.payoutId}` : mv.expenseId ? `/money/expenses/${mv.expenseId}` : undefined}
-                  title={mv.partner ? `${t.enums.treasuryKind[mv.kind]} · ${mv.partner.name}` : t.enums.treasuryKind[mv.kind]}
-                  sub={[formatDate(mv.occurredOn, lang), noteText(mv.note)].filter(Boolean).join(" · ")}
+                  href={other ? undefined : mv.payoutId ? `/money/payouts/${mv.payoutId}` : mv.expenseId ? `/money/expenses/${mv.expenseId}` : undefined}
+                  title={mv.partner ? `${t.enums.treasuryKind[mv.kind]} · ${other ? t.money.partners.another : mv.partner.name}` : t.enums.treasuryKind[mv.kind]}
+                  sub={[formatDate(mv.occurredOn, lang), other ? null : noteText(mv.note)].filter(Boolean).join(" · ")}
                   amount={<span className={pi(mv.amountEgp) >= 0 ? "text-green-tint" : ""}><Amount p={pi(mv.amountEgp)} lang={lang} /></span>}
                 />
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

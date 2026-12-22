@@ -2,7 +2,7 @@ import "server-only";
 import { ar } from "@/i18n/ar";
 import { en } from "@/i18n/en";
 import { db } from "@/lib/db";
-import { formatDate, formatMoney, type Lang } from "@/lib/format";
+import { formatDate, formatMoney, type Lang, valueDir } from "@/lib/format";
 import { invoicePaid } from "@/lib/invoices";
 import { latestFx, pi } from "@/lib/money";
 import { embeddedFonts, escapeHtml as e, logoDataUrl } from "@/lib/pdf";
@@ -10,7 +10,7 @@ import { embeddedFonts, escapeHtml as e, logoDataUrl } from "@/lib/pdf";
 // The printable documents: invoices, receipts and the page wrapper contracts use too.
 // Light paper, navy text, Digitiva blue for accents (spec §7.1: documents are light).
 
-export type Business = { name?: string; name_en?: string; address?: string; phone?: string; email?: string; site?: string };
+export type Business = { name?: string; name_en?: string; address?: string; phone?: string; email?: string; site?: string; extra?: { label: string; value: string }[] };
 
 export async function business(): Promise<Business> {
   const s = await db.setting.findUnique({ where: { key: "business" } });
@@ -25,7 +25,11 @@ export function documentPage(opts: { lang: Lang; title: string; biz: Business; b
   const dir = lang === "ar" ? "rtl" : "ltr";
   const name = lang === "ar" ? biz.name : (biz.name_en ?? biz.name);
   const logo = logoDataUrl();
-  const contact = [biz.address, biz.phone, biz.email, biz.site].filter(Boolean).map(e).join(" · ");
+  const part = (v: string) => `<span dir="${valueDir(v)}">${e(v)}</span>`;
+  const contact = [
+    ...[biz.address, biz.phone, biz.email, biz.site].filter((v): v is string => !!v).map(part),
+    ...(biz.extra ?? []).map((x) => `<bdi>${e(x.label)}: ${part(x.value)}</bdi>`),
+  ].join(" · ");
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>

@@ -74,3 +74,6 @@ export function formatMonth(m: string, lang: Lang) {
     new Date(`${m}-01T00:00:00.000Z`),
   );
 }
+
+/** Direction for a typed value: without Arabic letters it reads left to right, or "123-456" prints as "456-123" inside Arabic text. */
+export const valueDir = (v: string) => (/[\u0600-\u06FF]/.test(v) ? "rtl" : "ltr");

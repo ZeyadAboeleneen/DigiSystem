@@ -232,12 +232,13 @@ export function transferFields(t: Dict, wallets: WalletOpt[], rec?: Rec): FieldD
 
 export function payoutFields(
   t: Dict,
-  c: { partners: Opt[]; wallets: WalletOpt[]; direction: "out" | "in"; loan?: boolean; back?: string },
+  c: { partnerId: string; wallets: WalletOpt[]; direction: "out" | "in"; loan?: boolean; back?: string },
   rec?: Rec,
 ): FieldDef[] {
   const f = t.money.payouts.fields;
   const fields: FieldDef[] = [
-    { name: "partnerId", label: f.partner, type: "select", options: c.partners, defaultValue: str(rec?.partnerId ?? c.partners[0]?.value) },
+    // Always the signed-in partner: accounts are private, so nobody records for someone else.
+    { name: "partnerId", label: "", type: "hidden", defaultValue: c.partnerId },
     { name: "walletId", label: c.direction === "out" ? f.walletOut : f.walletIn, type: "select", options: walletOpts(c.wallets), defaultValue: str(rec?.walletId ?? c.wallets[0]?.id) },
     { name: "amount", label: f.amount, type: "money", placeholder: "1000", half: true, defaultValue: str(rec?.amount) },
     { name: "occurredOn", label: f.occurredOn, type: "date", half: true, defaultValue: str(rec?.occurredOn ?? todayCairo()) },

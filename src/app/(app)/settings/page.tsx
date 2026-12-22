@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Bell, Check, FileSignature, LogOut, ScanFace, Server } from "lucide-react";
-import { Card, RowLink, PageHeader, SectionTitle } from "@/components/ui";
+import { Bell, Check, FileSignature, LogOut, Pencil, ScanFace, Server } from "lucide-react";
+import { Card, RowLink, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { setLanguage } from "@/lib/actions";
 import { otherSessions, requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { fmt } from "@/lib/format";
+import { business } from "@/lib/documents";
+import { fmt, valueDir } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 import { logout, logoutOthers } from "./actions";
 
@@ -21,12 +22,11 @@ export default async function SettingsPage() {
   const me = await requirePartner();
   const { t, lang } = await getI18n();
   const s = t.settings;
-  const [partners, business, others] = await Promise.all([
+  const [partners, biz, others] = await Promise.all([
     db.partner.findMany({ orderBy: { name: "asc" } }),
-    db.setting.findUnique({ where: { key: "business" } }),
+    business(),
     otherSessions(me.id),
   ]);
-  const biz = (business?.value ?? {}) as Record<string, string>;
 
   return (
     <>
@@ -119,13 +119,20 @@ export default async function SettingsPage() {
               [s.bizPhone, biz.phone],
               [s.bizEmail, biz.email],
               [s.bizSite, biz.site],
-            ].map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4">
+              ...(biz.extra ?? []).map((x) => [x.label, x.value]),
+            ].map(([label, value], i) => (
+              <div key={i} className="flex justify-between gap-4">
                 <dt className="text-muted">{label}</dt>
-                <dd className="text-end">{value ?? "—"}</dd>
+                <dd className="text-end">{value ? <span dir={valueDir(value)}>{value}</span> : "—"}</dd>
               </div>
             ))}
           </dl>
+          <div className="mt-4">
+            <SecondaryLink href="/settings/business">
+              <Pencil size={16} aria-hidden />
+              {s.bizEdit}
+            </SecondaryLink>
+          </div>
         </Card>
 
         <Card>

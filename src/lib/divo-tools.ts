@@ -35,7 +35,8 @@ type ToolDef<S extends z.ZodType> = {
   description: string;
   input: S;
   schema: Anthropic.Tool.InputSchema;
-  run: (input: z.infer<S>) => Promise<unknown>;
+  /** me: the partner asking. Partner accounts are private, so a tool may only return this one's. */
+  run: (input: z.infer<S>, me: { id: string }) => Promise<unknown>;
 };
 const tool = <S extends z.ZodType>(t: ToolDef<S>) => t;
 const noInput = { type: "object" as const, properties: {}, required: [], additionalProperties: false };
@@ -43,11 +44,12 @@ const noInput = { type: "object" as const, properties: {}, required: [], additio
 const TOOLS = {
   cash_position: tool({
     description:
-      "How much money Digitiva has right now: every wallet's balance, the total in EGP, the treasury, what is owed to partners, and what is free. Use for 'how much do we have' / 'معانا كام'.",
+      "How much money Digitiva has right now: every wallet's balance, the total in EGP, the treasury, what is owed to partners in total, what is free, and the balance of the partner who is asking. Use for 'how much do we have' / 'معانا كام'.",
     input: z.object({}),
     schema: noInput,
-    run: async () => {
+    run: async (_, me) => {
       const c = await cashPosition();
+      const mine = c.partners.find((p) => p.id === me.id);
       return {
         wallets: c.wallets.map((w) => ({ name: w.name, kind: w.kind, ...money(num(w.balance), w.currency) })),
         totals_by_currency: { EGP: num(c.byCurrency.EGP), USD: num(c.byCurrency.USD) },
@@ -57,7 +59,8 @@ const TOOLS = {
         treasury: egp(c.treasury),
         owed_to_partners: egp(c.owed),
         free: egp(c.free),
-        partners: c.partners.map((p) => ({ name: p.name, owed_to_them: egp(p.balance), owes_treasury: egp(p.owesTreasury) })),
+        your_own_account: mine ? { owed_to_you: egp(mine.balance), you_owe_treasury: egp(mine.owesTreasury) } : null,
+        other_partners_accounts: "private: not available to you",
         rule: "total_egp = treasury + owed_to_partners + free",
       };
     },
@@ -352,13 +355,13 @@ export const divoTools: Anthropic.Tool[] = (Object.keys(TOOLS) as DivoToolName[]
 }));
 
 /** Run one tool call. Bad input or a failure comes back as an error result, never a throw. */
-export async function runDivoTool(name: string, input: unknown): Promise<{ content: string; isError: boolean }> {
+export async function runDivoTool(name: string, input: unknown, me: { id: string }): Promise<{ content: string; isError: boolean }> {
   const t = (TOOLS as Record<string, ToolDef<z.ZodType>>)[name];
   if (!t) return { content: `Unknown tool: ${name}`, isError: true };
   const parsed = t.input.safeParse(input ?? {});
   if (!parsed.success) return { content: `Invalid input: ${parsed.error.message}`, isError: true };
   try {
-    return { content: JSON.stringify(await t.run(parsed.data)), isError: false };
+    return { content: JSON.stringify(await t.run(parsed.data, me)), isError: false };
   } catch (e) {
     console.error("divo tool failed", name, e);
     return { content: "The database could not be read for this question.", isError: true };

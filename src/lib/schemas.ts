@@ -69,6 +69,32 @@ export const clientSchema = z.object({
   notes: opt(2000),
 });
 
+/** Extra business details typed by a partner: a JSON list of {label, value}. Fully empty rows are dropped. */
+const extraDetails = z
+  .string()
+  .default("[]")
+  .transform((v, ctx) => {
+    try {
+      const rows = z.array(z.object({ label: z.string().trim().max(60), value: z.string().trim().max(200) })).max(10).parse(JSON.parse(v));
+      const used = rows.filter((r) => r.label || r.value);
+      if (used.every((r) => r.label && r.value)) return used;
+      ctx.addIssue({ code: "custom", message: "extra_incomplete" });
+    } catch {
+      ctx.addIssue({ code: "custom", message: "too_long" });
+    }
+    return z.NEVER;
+  });
+
+export const businessSchema = z.object({
+  name: req(120),
+  name_en: opt(120),
+  address: opt(200),
+  phone: opt(40),
+  email: optEmail,
+  site: opt(120),
+  extra: extraDetails,
+});
+
 export const engagementSchema = z.object({
   type: oneOf(ENGAGEMENT_TYPES),
   title: req(160),

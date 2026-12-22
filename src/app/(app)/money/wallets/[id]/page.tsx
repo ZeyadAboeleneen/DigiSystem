@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
+import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { walletLabel } from "@/lib/fields";
 import { fmt, formatDate, formatMoney } from "@/lib/format";
@@ -15,10 +16,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: w?.name ?? "—" };
 }
 
-type Line = { id: string; href: string; date: Date; title: string; sub?: string; amount: number; currency: string };
+type Line = { id: string; href?: string; date: Date; title: string; sub?: string; amount: number; currency: string };
 
 export default async function WalletPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const me = await requirePartner();
   const { t, lang } = await getI18n();
   const w = await db.wallet.findUnique({ where: { id }, include: { holder: true } }).catch(() => null);
   if (!w) notFound();
@@ -43,9 +45,10 @@ export default async function WalletPage({ params }: { params: Promise<{ id: str
     ...tOut.map((x) => ({ id: x.id, href: `/money/transfers/${x.id}`, date: x.occurredOn, title: `→ ${walletLabel(x.toWallet)}`, amount: -pi(x.amount) - pi(x.fee), currency: w.currency })),
     ...payouts.map((p) => ({
       id: p.id,
-      href: `/money/payouts/${p.id}`,
+      // The wallet is shared, so the amount shows; whose payout it is stays private.
+      href: p.partnerId === me.id ? `/money/payouts/${p.id}` : undefined,
       date: p.occurredOn,
-      title: p.partner.name,
+      title: p.partnerId === me.id ? p.partner.name : t.money.partners.another,
       sub: p.treasuryMove ? t.enums.treasuryKind.loan_out : p.direction === "out" ? t.money.partners.payout : t.money.partners.deposit,
       amount: p.direction === "out" ? -pi(p.amount) : pi(p.amount),
       currency: w.currency,
@@ -77,7 +80,7 @@ export default async function WalletPage({ params }: { params: Promise<{ id: str
             <div className="divide-y divide-line">
               {lines.map((l) => (
                 <MoneyRow
-                  key={`${l.href}`}
+                  key={l.id}
                   href={l.href}
                   title={l.title}
                   sub={[formatDate(l.date, lang), l.sub].filter(Boolean).join(" · ")}

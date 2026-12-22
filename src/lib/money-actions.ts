@@ -331,6 +331,8 @@ async function savePayoutLike(
 ): Promise<FormState | { ok: string }> {
   const before = id ? await db.payout.findUnique({ where: { id } }) : null;
   if (id && !before) return failed(values, "not_found");
+  // Partner accounts are private: only your own, whether it is new or being edited (spec §4.10).
+  if (d.partnerId !== me.id || (before && before.partnerId !== me.id)) return failed(values, "not_yours");
   const guard = await dateGuard(values, "occurredOn", d.occurredOn, before?.occurredOn);
   if (guard) return guard;
   const [wallet, partner] = await Promise.all([
@@ -410,7 +412,7 @@ export async function saveTreasuryLoan(id: string | null, _prev: FormState, data
 
 type Kind = "payment" | "expense" | "transfer" | "payout";
 
-async function rowDate(kind: Kind, id: string) {
+async function rowDate(kind: Kind, id: string, me: string) {
   switch (kind) {
     case "payment":
       return (await db.payment.findUnique({ where: { id } }))?.receivedAt;
@@ -419,7 +421,8 @@ async function rowDate(kind: Kind, id: string) {
     case "transfer":
       return (await db.transfer.findUnique({ where: { id } }))?.occurredOn;
     case "payout":
-      return (await db.payout.findUnique({ where: { id } }))?.occurredOn;
+      // Someone else's payout is treated as not there.
+      return (await db.payout.findFirst({ where: { id, partnerId: me } }))?.occurredOn;
   }
 }
 
@@ -446,7 +449,7 @@ async function setDeleted(kind: Kind, id: string, deleted: boolean, by: string) 
 
 export async function deleteMoneyRow(kind: Kind, id: string, back: string) {
   const me = await requirePartner();
-  const day = await rowDate(kind, id);
+  const day = await rowDate(kind, id, me.id);
   const target = safeBack(back, "/money");
   const sep = target.includes("?") ? "&" : "?";
   if (!day) redirect(target);
@@ -458,7 +461,7 @@ export async function deleteMoneyRow(kind: Kind, id: string, back: string) {
 
 export async function restoreMoneyRow(kind: Kind, id: string, back: string) {
   const me = await requirePartner();
-  const day = await rowDate(kind, id);
+  const day = await rowDate(kind, id, me.id);
   const target = safeBack(back, "/money");
   if (day && !(await isLocked(day))) await setDeleted(kind, id, false, me.id);
   refreshMoney();
@@ -481,7 +484,7 @@ export async function saveAdjustment(
   const occurredOn = parseDay(d.occurredOn);
   try {
     if (target === "partner_adjustment") {
-      if (!d.partnerId) return fieldError(v.values, "partnerId", "required");
+      if (d.partnerId !== v.me.id) return failed(v.values, "not_yours");
       const row = await db.partnerLedger.create({
         data: { partnerId: d.partnerId, kind: "adjustment", amountEgp: amount, occurredOn, note: d.note, createdBy: v.me.id },
       });

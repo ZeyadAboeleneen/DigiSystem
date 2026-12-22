@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
 import { Amount } from "@/components/money";
 import { Badge, Card, Notice, PageHeader, SectionTitle } from "@/components/ui";
+import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoment, formatMonth, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
@@ -29,6 +30,7 @@ export default async function ClosePage({
   const { m } = await params;
   if (!isMonthKey(m) || m > currentMonth()) notFound();
   const sp = await searchParams;
+  const me = await requirePartner();
   const { t, lang } = await getI18n();
   const ct = t.money.close;
   const month = formatMonth(m, lang);
@@ -41,8 +43,16 @@ export default async function ClosePage({
     allowNegativeTreasury: sp.neg === "on",
   });
   const partners = await db.partner.findMany({ where: { activeTo: null }, orderBy: { name: "asc" } });
-  const coverName = plan.partnerCover > 0 ? partners.find((p) => p.id === plan.coverPartnerId)?.name : undefined;
-  const nameOf = (id: string) => partners.find((p) => p.id === id)?.name ?? "—";
+  // Accounts are private: another partner's share, loan or repayment is never named here.
+  // While the month is open, whoever is closing it still sees the lender they just picked.
+  const coverName =
+    plan.partnerCover > 0 && plan.coverPartnerId
+      ? !plan.locked || plan.coverPartnerId === me.id
+        ? partners.find((p) => p.id === plan.coverPartnerId)?.name
+        : t.money.partners.another
+      : undefined;
+  const nameOf = (id: string) => (id === me.id ? me.name : t.money.partners.another);
+  const myShares = plan.shares.filter((s) => s.partnerId === me.id);
   const closer = plan.locked && plan.existing ? await db.partner.findUnique({ where: { id: plan.existing.closedBy } }) : null;
   const errors = t.errors as Record<string, string>;
   const money = (p: number) => <Amount p={p} lang={lang} tone />;
@@ -134,7 +144,7 @@ export default async function ClosePage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {plan.shares.map((s) => (
+                {myShares.map((s) => (
                   <tr key={s.partnerId}>
                     <td className="py-2 pe-2 font-semibold">{s.name}</td>
                     <td className="whitespace-nowrap py-2 ps-2 text-end">{money(s.share)}</td>
@@ -144,6 +154,7 @@ export default async function ClosePage({
                 ))}
               </tbody>
             </table>
+            <p className="mt-2 text-xs text-muted">{ct.onlyYours}</p>
             {plan.leftover > 0 && <p className="mt-2 text-xs text-muted">{ct.leftover}</p>}
           </Card>
         )}

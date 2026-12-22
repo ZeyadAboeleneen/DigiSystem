@@ -8,7 +8,7 @@ Zeyad and Rawan both work on this repo, from different machines. This file says 
 2. **After every finished step:** update this file (status, next steps, and a line in the log at the bottom), then commit and `git push origin main`.
 3. Never leave work only on your machine. If you stop halfway, push it and say in the log what is unfinished.
 
-The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is only the current state.
+The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is only the current state.
 
 ---
 
@@ -34,7 +34,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 
 ### Small known gaps (not blocking)
 
-- Business details (used on invoices) and expense categories have no edit screen yet; the spec lists both under Settings (§7). They come from `prisma/seed.ts`.
+- Expense categories have no edit screen yet; the spec lists them under Settings (§7). They come from `prisma/seed.ts`.
 - In the partner history, reversal rows from a reopen made before 2026-12-21 are dated the 1st of the month. New ones are dated the month's last day. This only affects old local test data.
 
 ---
@@ -120,6 +120,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Rawan (with Claude) · Partner accounts are now private (spec v1.4, §4.10): pages, forms, server actions and DIVO only reach the signed-in partner's own account, and shared screens show "Another partner". New Settings → Business details screen (edit, plus extra lines), printed on documents. Removed two wrong November rows from the import file (on Rawan's machine only) and re-ran the whole import on a throwaway database: all checks pass, partners and treasury end at zero. Tested by signing in as different partners and trying to read, edit and restore someone else's rows: all refused.
 
 - 2026-12-22 · Rawan (with Claude) · Partner accounts completed: "My account" on Home, and on each partner's page how the balance adds up, this month's share so far, and company money held in their own accounts. Settings can sign out all other devices (spec §9, was missing). Notes the app writes ("Close 2026-11") now show in the reader's language. Tested as all three partners on a throwaway database, including one who owes money. All partners can still see each other's accounts, as the spec says (§1). Deployment waits for the DNS record, the Gmail App Password, the partners' emails and SSH access.
 

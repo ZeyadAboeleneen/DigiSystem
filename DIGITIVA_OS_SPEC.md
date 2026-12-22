@@ -1,4 +1,4 @@
-# Digitiva OS — Complete Build Brief (v1.3)
+# Digitiva OS — Complete Build Brief (v1.4)
 
 > **How to use this document.** This is the full specification for an internal operations app for Digitiva. Build it phase by phase, in the order given in section 12. Do not add features outside this document without asking. Where this document says "configurable", store the value in the database, never hard-code it. Where it says "never invent", the system must show an empty or "not enough data" state instead of a guess.
 
@@ -20,6 +20,11 @@
 - **Hosting.** Docker Compose behind the server's existing nginx. No Caddy, and no integration with the removed Digitiva Panel (§10).
 - **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
 - **Language (decided 2026-12-21, after v1.1).** English is the main language and Arabic the second; each partner switches in Settings. Quick sale moves to Phase 2, because it records a payment into a wallet (§1, §12).
+
+### Changes in v1.4 (decided 2026-12-22)
+
+- **Partner accounts are private.** Each partner sees and changes only their own balance, history, payouts, deposits, corrections and treasury loans (§1, §4.10). Company money (wallets, treasury, revenue, expenses, month close) stays shared.
+- **Business details** are edited in Settings, with room for extra lines such as a tax number. They are printed on invoices, receipts and contracts (§7).
 
 ### Changes in v1.3 (decided 2026-12-22)
 
@@ -48,7 +53,7 @@
 - where the money physically is
 - how each month's money is split between the company and the three partners
 
-**Who uses it.** Three partners — Zeyad, Rawan, Hana. All three have the same role and the same permissions. No admin hierarchy. No client logins in v1.
+**Who uses it.** Three partners — Zeyad, Rawan, Hana. All three have the same role and the same permissions, except that each partner account is private to its owner (§4.10). No admin hierarchy. No client logins in v1.
 
 **Platform.** A responsive web app, installable on iPhone from Safari as a PWA (no App Store, no native build). Once installed it must feel like a normal mobile app: full screen, its own icon, no browser chrome.
 
@@ -167,6 +172,8 @@ Renewal fields: name, vendor, client (nullable), asset (nullable), engagement (n
 - Changing a weight closes the current row and opens a new one; nothing is edited in place.
 
 ### 4.10 Partner balance
+**Private to its owner.** A partner can open and change only their own account; the server refuses anything else, and DIVO only knows the account of the partner asking. On shared screens another partner's payout or loan shows its amount as "Another partner", without a name or note, so wallets and the treasury still add up. The close and the reports show only the reader's own share. An expense is a company record, so who paid it stays visible to all.
+
 A ledger per partner (`partner_ledger`). Every entry carries a date, an amount in EGP, a kind and a note:
 
 | kind | sign | when |
