@@ -59,7 +59,7 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 
 **How the past months are counted (the partners' rule):** each partner took 30% of the month's whole income, the company kept 10%, and every expense came out of that 10%. So these months are closed with "expenses after the split". Everything before 2026-12-01 is already settled: nobody is owed anything from it.
 
-1. Fill in `opening` for each of the four wallets in the JSON: what it held on 2026-12-01, before December's income. `0` is fine; `null` means unknown and stops the import.
+1. The file is final: the company held 0 on 2026-12-01, so every wallet's `opening` is 0.
 2. `npm run import:history -- data/import-2026.json --by Rawan` checks everything and writes nothing.
 3. The same with `--write` imports, in one transaction, and refuses to run twice. Look over the rows in the app.
 4. The same with `--close` closes December 2025 to November 2026 with the app's own close, then adds one adjustment per partner ("Settled before the app started") that brings them to zero, and one on the treasury that sets it to what the wallets held. December 2026 stays open.
@@ -119,6 +119,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Rawan (with Claude) · Opening money on 2026-12-01 confirmed as 0. `data/import-2026.json` is final and ran end to end on a throwaway database: partners and treasury at zero, cash equals December's income. Left: the real run, after deployment, and entering December's expenses (the workbook has none).
 
 - 2026-12-22 · Rawan (with Claude) · Month close now asks whether expenses come off before or after the split (spec v1.3, §6.2); it remembers the last choice. New treasury move kind `expenses` (migration `20261222180000_expenses_after_split`: run `npx prisma migrate deploy` and `npm run db:generate`). The import uses "after" for the past months, so December 2026 starts on "after". Tested on throwaway databases: both ways, loans, shortfalls, reopening, older closes, the screen in both languages, and the import again. This settles the open decision in the line below. Unfinished: the wallets' real balances on 2026-12-01.
 
