@@ -121,6 +121,8 @@ If Postgres is installed but you don't know its password, start a private one in
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
 
+- 2026-12-22 · Zeyad (with Claude) · Pulled Rawan's work (`a47d6a4`) on Zeyad's machine: `npm install`, both new migrations applied to the existing local database, seed re-run, typecheck and `next build` pass, and Home, Invoices and DIVO open with the old Phase 2 test data intact. No code changed.
+
 - 2026-12-22 · Rawan (with Claude) · Deploy fix: Compose now sets `STORAGE_DIR` and `CHROMIUM_PATH` itself. The value copied from `.env.example` would have kept contracts outside the storage volume and the backups. Rawan is doing the deployment; the ready-to-fill env file is on Rawan's machine only (`.env.local`, git-ignored; on the server it must be named `.env`).
 
 - 2026-12-22 · Rawan (with Claude) · Partner accounts are now private (spec v1.4, §4.10): pages, forms, server actions and DIVO only reach the signed-in partner's own account, and shared screens show "Another partner". New Settings → Business details screen (edit, plus extra lines), printed on documents. Removed two wrong November rows from the import file (on Rawan's machine only) and re-ran the whole import on a throwaway database: all checks pass, partners and treasury end at zero. Tested by signing in as different partners and trying to read, edit and restore someone else's rows: all refused.
