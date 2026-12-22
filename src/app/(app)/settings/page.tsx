@@ -151,7 +151,7 @@ export default async function SettingsPage() {
         <form action={logout}>
           <button
             type="submit"
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-bold text-danger"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-bold text-danger"
           >
             <LogOut size={18} aria-hidden />
             {t.auth.logout}

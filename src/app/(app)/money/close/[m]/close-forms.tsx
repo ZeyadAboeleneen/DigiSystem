@@ -35,7 +35,7 @@ export function ConfirmClose({
       <button
         type="submit"
         disabled={disabled || pending}
-        className="h-14 w-full rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-50"
+        className="h-12 w-full rounded-2xl bg-green text-[15px] font-bold text-navy transition active:scale-[0.98] disabled:opacity-50"
       >
         {pending ? pendingLabel : label}
       </button>

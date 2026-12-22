@@ -61,7 +61,7 @@ export default async function WalletPage({ params }: { params: Promise<{ id: str
       <div className="space-y-4 px-5">
         <Card>
           <p className="text-sm text-muted">{t.money.wallets.balance}</p>
-          <p className="mt-1 text-3xl font-bold"><Amount p={balance} currency={w.currency} lang={lang} tone /></p>
+          <p className="mt-1 text-2xl font-bold"><Amount p={balance} currency={w.currency} lang={lang} tone /></p>
           <p className="mt-2 text-xs text-muted">
             {fmt(t.money.wallets.opening, { amount: formatMoney(pi(w.openingBalance) / 100, w.currency, lang), date: formatDate(w.openingOn, lang) })}
           </p>

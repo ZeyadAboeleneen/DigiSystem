@@ -12,8 +12,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="mx-auto min-h-dvh max-w-lg pt-safe">
       <div className="app-backdrop" aria-hidden />
       <Intro />
-      {/* Room for the floating tab bar (16px gap + 64px bar) and the phone's home indicator. */}
-      <main className="pb-[calc(7rem+env(safe-area-inset-bottom))]">{children}</main>
+      {/* Room for the floating tab bar (16px gap + 58px bar) and the phone's home indicator. */}
+      <main className="pb-[calc(6.5rem+env(safe-area-inset-bottom))]">{children}</main>
       <BottomNav labels={t.nav} />
     </div>
   );

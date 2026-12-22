@@ -202,14 +202,14 @@ export function SmartForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-14 flex-1 rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-60"
+          className="h-12 flex-1 rounded-2xl bg-green text-[15px] font-bold text-navy transition active:scale-[0.98] disabled:opacity-60"
         >
           {pending ? labels.saving : submitLabel}
         </button>
         {cancelHref && (
           <Link
             href={cancelHref}
-            className="flex h-14 items-center rounded-2xl border border-line px-5 text-sm font-semibold text-muted"
+            className="flex h-12 items-center rounded-2xl border border-line px-5 text-sm font-semibold text-muted"
           >
             {labels.cancel}
           </Link>

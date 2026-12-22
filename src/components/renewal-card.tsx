@@ -55,10 +55,10 @@ export function RenewalCard({
   const clientOwned = r.renewedBy === "client";
 
   return (
-    <article className="rounded-2xl border border-line bg-surface-2/60 p-4">
+    <article className="rounded-2xl border border-line bg-surface-2/60 p-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <Link href={`/renewals/${r.id}`} dir="auto" className="block truncate font-bold hover:text-blue-tint rtl:text-right">
+          <Link href={`/renewals/${r.id}`} dir="auto" className="block truncate text-[15px] font-bold hover:text-blue-tint rtl:text-right">
             {r.name}
           </Link>
           {showClient && r.client && (
@@ -109,12 +109,12 @@ export function RenewalCard({
       {r.active && r.dueAt && (
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
-            {tr.nextDue}: <span className="text-paper">{formatDate(r.dueAt, lang)}</span>
+            {tr.nextDue}: <span className="whitespace-nowrap text-paper">{formatDate(r.dueAt, lang)}</span>
           </p>
           <form action={renewNow.bind(null, r.id, back)}>
             <button
               type="submit"
-              className="flex h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-xs font-bold text-paper transition active:scale-[0.97]"
+              className="relative flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 text-xs font-bold before:absolute before:-inset-1 text-paper transition active:scale-[0.97]"
             >
               <RefreshCw size={14} aria-hidden />
               {tr.markRenewed}

@@ -96,18 +96,18 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
       </div>
 
       <header className="px-5 pb-4 pt-4">
-        <div className="flex items-center gap-4 rounded-3xl border border-line bg-surface px-4 py-3">
+        <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`/divo/${shown}.webp`}
             alt={labels.title}
-            width={148}
-            height={148}
-            className={`divo-float h-[148px] w-[148px] shrink-0 rounded-2xl transition-opacity duration-150 ${fade ? "opacity-0" : "opacity-100"}`}
+            width={80}
+            height={80}
+            className={`divo-float size-20 shrink-0 rounded-2xl transition-opacity duration-150 ${fade ? "opacity-0" : "opacity-100"}`}
           />
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">{labels.title}</h1>
-            <p className="text-sm font-semibold text-blue-tint">{labels.tagline}</p>
+            <h1 className="text-xl font-bold">{labels.title}</h1>
+            <p className="text-[13px] font-semibold text-blue-tint">{labels.tagline}</p>
             <p className="mt-1 text-xs text-muted" aria-live="polite">
               {pending ? labels.thinking : labels.ready}
             </p>
@@ -135,7 +135,7 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
                 key={c}
                 type="button"
                 onClick={() => ask(c)}
-                className="rounded-full border border-blue/50 bg-blue/10 px-4 py-2 text-sm font-semibold active:scale-[0.98]"
+                className="rounded-full border border-blue/50 bg-blue/10 px-3.5 py-2 text-[13px] font-semibold active:scale-[0.98]"
               >
                 {c}
               </button>
@@ -161,7 +161,7 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
           e.preventDefault();
           ask(text);
         }}
-        className="sticky bottom-above-nav flex gap-2 bg-navy/90 px-5 py-3 backdrop-blur"
+        className="sticky bottom-above-nav flex gap-2 bg-navy/90 px-5 py-2.5 backdrop-blur"
       >
         <input
           value={text}
@@ -170,15 +170,15 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
           aria-label={labels.placeholder}
           maxLength={1000}
           dir="auto"
-          className="h-12 flex-1 rounded-2xl border border-line bg-surface-2 px-4 text-base text-paper placeholder:text-muted/50 focus:border-blue-tint focus:outline-none"
+          className="h-11 flex-1 rounded-2xl border border-line bg-surface-2 px-4 text-base text-paper placeholder:text-muted/50 focus:border-blue-tint focus:outline-none"
         />
         <button
           type="submit"
           disabled={pending || !text.trim()}
           aria-label={labels.send}
-          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-green text-navy disabled:opacity-50"
+          className="flex size-11 items-center justify-center rounded-2xl bg-green text-navy disabled:opacity-50"
         >
-          <SendHorizontal size={20} className={dir === "rtl" ? "-scale-x-100" : ""} />
+          <SendHorizontal size={18} className={dir === "rtl" ? "-scale-x-100" : ""} />
         </button>
       </form>
     </div>
@@ -191,7 +191,7 @@ function Bubble({ role, text, error }: { role: "user" | "assistant"; text: strin
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <p
         dir="auto"
-        className={`max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-[15px] leading-relaxed ${
+        className={`max-w-[85%] whitespace-pre-wrap rounded-3xl px-3.5 py-2.5 text-sm leading-relaxed ${
           mine
             ? "rounded-ee-md bg-blue text-paper"
             : error

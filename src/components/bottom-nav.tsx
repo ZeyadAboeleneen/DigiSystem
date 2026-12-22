@@ -183,7 +183,7 @@ export function BottomNav({ labels }: { labels: NavLabels }) {
               className="tab group"
             >
               <span className="tab-icons">
-                <Outline size={22} strokeWidth={2} aria-hidden className="tab-icon-outline" />
+                <Outline size={21} strokeWidth={2} aria-hidden className="tab-icon-outline" />
                 <Filled className="tab-icon-filled" />
               </span>
               <span className="tab-label" aria-hidden>

@@ -367,8 +367,8 @@ html:not([data-intro]) [data-intro-target] {
 .tabbar {
   position: relative;
   display: flex;
-  height: 64px;
-  padding: 6px;
+  height: 58px;
+  padding: 5px;
   border-radius: 999px;
   border: 1px solid rgb(255 255 255 / 0.08);
   background: rgb(19 28 51 / 0.72);
@@ -396,8 +396,8 @@ html:not([data-intro]) [data-intro-target] {
 .tab-icons {
   display: grid;
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   transition: scale 0.15s;
 }
 .tab:active .tab-icons { scale: 0.86; }
@@ -416,7 +416,7 @@ html:not([data-intro]) [data-intro-target] {
   display: inline-block;
   width: max-content;
   padding-inline-start: 8px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 .tab[data-active] .tab-label { width: auto; opacity: 1; }
@@ -434,8 +434,8 @@ html:not([data-intro]) [data-intro-target] {
 }
 .tab-pill {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 5px;
+  bottom: 5px;
   left: 0;
   width: 0;
   opacity: 0;
@@ -456,7 +456,17 @@ html:not([data-intro]) [data-intro-target] {
 
 /* Sticky action bars sit just above the floating tab bar. */
 @utility bottom-above-nav {
-  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  bottom: calc(5.125rem + env(safe-area-inset-bottom));
+  /* Carry the bar's own backdrop down behind the tab bar, so no text peeks between them. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: calc(5.125rem + env(safe-area-inset-bottom));
+    background: rgb(13 20 38 / 0.94);
+    pointer-events: none;
+  }
 }
 
 /* ── App backdrop: the cover page's soft blue and green light ─────── */
@@ -483,7 +493,7 @@ html:not([data-intro]) [data-intro-target] {
 
 /* ── Login ─────────────────────────────────────────────────────────── */
 .login-hero {
-  height: clamp(230px, 40dvh, 380px);
+  height: clamp(200px, 34dvh, 330px);
   transition: height 0.8s var(--ease-move);
   animation: fade-in 0.7s ease calc(var(--intro-delay) - 0.05s) backwards;
 }
@@ -496,5 +506,5 @@ html:not([data-intro]) [data-intro-target] {
   from { translate: 0 30%; scale: 1 2.4; }
 }
 /* The code step: the header settles lower and the waves swell, like the reel's second screen. */
-html[data-login-step="code"] .login-hero { height: clamp(190px, 30dvh, 300px); }
+html[data-login-step="code"] .login-hero { height: clamp(170px, 26dvh, 260px); }
 html[data-login-step="code"] .login-hero .waves { scale: 1 1.45; }

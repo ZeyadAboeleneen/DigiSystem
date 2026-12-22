@@ -48,7 +48,7 @@ export function PasskeyLogin({ labels }: { labels: { signIn: string; signingIn: 
         type="button"
         onClick={signIn}
         disabled={pending}
-        className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-blue/60 bg-blue/15 text-base font-bold transition active:scale-[0.98] disabled:opacity-60"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blue/60 bg-blue/15 text-[15px] font-bold transition active:scale-[0.98] disabled:opacity-60"
       >
         <ScanFace size={22} aria-hidden />
         {pending ? labels.signingIn : labels.signIn}
@@ -103,22 +103,22 @@ export function PasskeyOffer({
       </p>
     );
   return (
-    <section className="rounded-2xl border border-blue/40 bg-blue/10 p-4">
+    <section className="rounded-2xl border border-blue/40 bg-blue/10 p-3.5">
       <div className="flex items-start gap-3">
-        <ScanFace size={28} className="mt-0.5 shrink-0 text-blue-tint" aria-hidden />
+        <ScanFace size={22} className="mt-0.5 shrink-0 text-blue-tint" aria-hidden />
         <div className="flex-1">
-          <h2 className="font-bold">{labels.offerTitle}</h2>
-          <p className="text-sm text-muted">{labels.offerText}</p>
+          <h2 className="text-sm font-bold">{labels.offerTitle}</h2>
+          <p className="mt-0.5 text-xs text-muted">{labels.offerText}</p>
           {state === "failed" && (
             <p role="alert" className="mt-2 text-sm text-danger">
               {labels.addFailed}
             </p>
           )}
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={turnOn} disabled={pending} className="h-10 rounded-full bg-paper px-4 text-sm font-bold text-navy disabled:opacity-60">
+          <div className="mt-2.5 flex gap-1">
+            <button type="button" onClick={turnOn} disabled={pending} className="h-9 rounded-full bg-paper px-3.5 text-[13px] font-bold text-navy disabled:opacity-60">
               {pending ? labels.adding : labels.turnOn}
             </button>
-            <button type="button" onClick={dismiss} className="h-10 rounded-full px-3 text-sm font-semibold text-muted">
+            <button type="button" onClick={dismiss} className="h-9 rounded-full px-3 text-[13px] font-semibold text-muted">
               {labels.notNow}
             </button>
           </div>
@@ -157,7 +157,7 @@ export function AddPasskey({ labels }: { labels: { add: string; adding: string; 
         type="button"
         onClick={add}
         disabled={pending || !supported}
-        className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-green text-base font-bold text-navy disabled:opacity-60"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[15px] font-bold text-navy disabled:opacity-60"
       >
         <Fingerprint size={20} aria-hidden />
         {pending ? labels.adding : labels.add}

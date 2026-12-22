@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Archive, ExternalLink, FileSignature, Mail, Pencil, Phone, Plus, RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Archive, ExternalLink, FileSignature, Mail, Pencil, Phone, Plus, RotateCcw } from "lucide-react";
 import { RememberClient } from "@/components/recent-clients";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
@@ -69,9 +69,11 @@ export default async function ClientPage({
   };
 
   return (
-    <div className="space-y-4 px-5 pt-6">
+    <div className="space-y-3.5 px-5 pt-4">
       <RememberClient id={client.id} />
-      <Link href="/clients" className="inline-flex h-9 items-center text-sm font-semibold text-blue-tint">
+      <Link href="/clients" className="inline-flex h-9 items-center gap-1 text-[13px] font-semibold text-blue-tint">
+        <ChevronLeft size={18} aria-hidden className="rtl:hidden" />
+        <ChevronRight size={18} aria-hidden className="ltr:hidden" />
         {t.clients.title}
       </Link>
 
@@ -95,8 +97,8 @@ export default async function ClientPage({
       <Card>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 dir="auto" className="text-2xl font-bold tracking-tight rtl:text-right">{client.name}</h1>
-            <span aria-hidden className="mt-2 mb-1 block h-1 w-8 rounded-full bg-linear-to-r from-blue-tint to-green-tint" />
+            <h1 dir="auto" className="text-xl font-bold tracking-tight rtl:text-right">{client.name}</h1>
+            <span aria-hidden className="mt-1.5 mb-1 block h-[3px] w-7 rounded-full bg-linear-to-r from-blue-tint to-green-tint" />
             {client.company && <p className="text-sm text-muted">{client.company}</p>}
             {client.firstWorkAt && (
               <p className="mt-1 text-xs text-muted">{fmt(t.clients.since, { date: formatDate(client.firstWorkAt, lang) })}</p>
@@ -110,12 +112,12 @@ export default async function ClientPage({
         {(client.phone || client.email) && (
           <div className="mt-4 flex flex-wrap gap-2">
             {client.phone && (
-              <a href={`tel:${client.phone}`} dir="ltr" className="flex h-10 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-sm">
+              <a href={`tel:${client.phone}`} dir="ltr" className="flex h-9 items-center gap-2 rounded-full bg-surface-2 px-3 text-[13px]">
                 <Phone size={15} aria-hidden /> {client.phone}
               </a>
             )}
             {client.email && (
-              <a href={`mailto:${client.email}`} dir="ltr" className="flex h-10 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-sm">
+              <a href={`mailto:${client.email}`} dir="ltr" className="flex h-9 items-center gap-2 rounded-full bg-surface-2 px-3 text-[13px]">
                 <Mail size={15} aria-hidden /> {client.email}
               </a>
             )}
@@ -129,7 +131,7 @@ export default async function ClientPage({
             {t.app.edit}
           </SecondaryLink>
           <form action={setClientArchived.bind(null, id, !archived)}>
-            <button type="submit" className="flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-muted">
+            <button type="submit" className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted">
               {archived ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
               {archived ? t.clients.unarchive : t.clients.archive}
             </button>
@@ -137,13 +139,13 @@ export default async function ClientPage({
         </div>
       </Card>
 
-      <nav aria-label={t.clients.title} className="grid grid-cols-5 gap-1 rounded-2xl bg-surface p-1">
+      <nav aria-label={t.clients.title} className="flex gap-0.5 rounded-2xl bg-surface p-1">
         {TABS.map((key) => (
           <Link
             key={key}
             href={`/clients/${id}?tab=${key}`}
             aria-current={tab === key ? "page" : undefined}
-            className={`flex h-10 items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors ${
+            className={`flex h-10 flex-auto items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1 text-[11px] font-semibold min-[360px]:text-xs transition-colors ${
               tab === key ? "bg-blue text-paper" : "text-muted"
             }`}
           >
@@ -172,14 +174,14 @@ export default async function ClientPage({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-bold">{e.title}</p>
+                    <p dir="auto" className="truncate text-[15px] font-bold rtl:text-right">{e.title}</p>
                     <p className="text-xs text-muted">
                       {t.enums.engagementType[e.type]}
                       {e.size ? ` · ${t.enums.engagementSize[e.size]}` : ""} · {formatDate(e.occurredOn, lang)}
                     </p>
                   </div>
                   <div className="text-end">
-                    <p className="font-bold">{formatMoney(e.price, e.currency, lang)}</p>
+                    <p className="whitespace-nowrap text-[15px] font-bold">{formatMoney(e.price, e.currency, lang)}</p>
                     <Badge tone={e.status === "delivered" ? "good" : e.status === "cancelled" ? "neutral" : "info"}>
                       {t.enums.engagementStatus[e.status]}
                     </Badge>

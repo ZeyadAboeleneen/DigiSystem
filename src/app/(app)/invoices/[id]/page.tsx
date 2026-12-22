@@ -79,7 +79,7 @@ export default async function InvoicePage({
         <Card>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-3xl font-bold">
+              <p className="text-2xl font-bold">
                 <Amount p={total} currency={inv.currency} lang={lang} />
               </p>
               <p className="mt-1 text-xs text-muted">

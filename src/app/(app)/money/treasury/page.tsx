@@ -51,7 +51,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
 
         <Card>
           <p className="text-sm text-muted">{tt.balance}</p>
-          <p className="mt-1 text-3xl font-bold"><Amount p={balance} lang={lang} tone /></p>
+          <p className="mt-1 text-2xl font-bold"><Amount p={balance} lang={lang} tone /></p>
           <p className="mt-2 text-sm text-muted">{fmt(tt.pctNow, { pct })}</p>
         </Card>
 

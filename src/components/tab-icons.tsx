@@ -6,8 +6,8 @@ import { useId } from "react";
 // whatever is behind the icon.
 
 const svg = {
-  width: 22,
-  height: 22,
+  width: 21,
+  height: 21,
   viewBox: "0 0 24 24",
   fill: "currentColor",
   stroke: "currentColor",

@@ -23,21 +23,21 @@ function addMonth(m: string, n: number) {
 export function MonthSwitcher({ m, href, t, lang, max }: { m: string; href: (m: string) => string; t: Dict; lang: Lang; max?: string }) {
   const next = addMonth(m, 1);
   const canNext = !max || next <= max;
-  const arrow = "flex h-11 w-11 items-center justify-center rounded-full border border-line text-paper";
+  const arrow = "flex size-10 items-center justify-center rounded-full border border-line text-paper";
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-1.5">
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-1">
       <Link href={href(addMonth(m, -1))} aria-label={t.money.prevMonth} className={arrow}>
         <ChevronLeft size={20} aria-hidden className="rtl:hidden" />
         <ChevronRight size={20} aria-hidden className="ltr:hidden" />
       </Link>
-      <p className="text-base font-bold">{formatMonth(m, lang)}</p>
+      <p className="text-[15px] font-bold">{formatMonth(m, lang)}</p>
       {canNext ? (
         <Link href={href(next)} aria-label={t.money.nextMonth} className={arrow}>
           <ChevronRight size={20} aria-hidden className="rtl:hidden" />
           <ChevronLeft size={20} aria-hidden className="ltr:hidden" />
         </Link>
       ) : (
-        <span className="h-11 w-11" aria-hidden />
+        <span className="size-10" aria-hidden />
       )}
     </div>
   );
@@ -79,7 +79,7 @@ export function MoneyRow({ href, title, sub, amount }: { href?: string; title: R
   const body = (
     <>
       <div className="min-w-0">
-        <p className="truncate font-semibold">{title}</p>
+        <p className="truncate text-[15px] font-semibold">{title}</p>
         {sub && <p className="truncate text-xs text-muted">{sub}</p>}
       </div>
       <span className="shrink-0 text-sm font-bold">{amount}</span>
@@ -98,11 +98,11 @@ export function MoneyRow({ href, title, sub, amount }: { href?: string; title: R
 export function MoneyBar({ t, m }: { t: Dict; m?: string }) {
   const q = m ? `?back=${encodeURIComponent(`/money?m=${m}`)}` : "";
   return (
-    <div className="sticky bottom-above-nav z-10 mt-6 grid grid-cols-2 gap-3 bg-navy/90 px-5 py-3 backdrop-blur">
-      <Link href={`/money/payments/new${q}`} className="flex h-14 items-center justify-center rounded-2xl bg-green text-base font-bold text-navy">
+    <div className="sticky bottom-above-nav z-10 mt-6 grid grid-cols-2 gap-3 bg-navy/90 px-5 py-2.5 backdrop-blur">
+      <Link href={`/money/payments/new${q}`} className="flex h-12 items-center justify-center rounded-2xl bg-green text-[15px] font-bold text-navy">
         + {t.money.add.payment}
       </Link>
-      <Link href={`/money/expenses/new${q}`} className="flex h-14 items-center justify-center rounded-2xl border border-line bg-surface text-base font-bold">
+      <Link href={`/money/expenses/new${q}`} className="flex h-12 items-center justify-center rounded-2xl border border-line bg-surface text-[15px] font-bold">
         + {t.money.add.expense}
       </Link>
     </div>

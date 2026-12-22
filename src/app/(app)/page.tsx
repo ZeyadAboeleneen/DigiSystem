@@ -46,43 +46,32 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const hasWallets = cash.wallets.length > 0;
 
   return (
-    <div className="space-y-5 px-5 pt-5">
-      <header className="flex items-center justify-between">
-        <Image src="/brand/logo-on-dark.webp" alt="Digitiva" width={480} height={158} priority data-intro-target className="h-auto w-28" />
+    <div className="space-y-4 px-5 pt-4">
+      <header className="flex items-center justify-between gap-3">
+        <Image src="/brand/logo-on-dark.webp" alt="Digitiva" width={480} height={158} priority data-intro-target className="h-auto w-26 shrink-0" />
+        {/* Icons only: with words, three buttons don't fit beside the logo on a phone. */}
         <div className="flex items-center gap-2">
-          <Link
-            href="/notifications"
-            className="relative flex h-11 items-center gap-2 rounded-full border border-line px-3.5 text-sm font-semibold text-muted"
-          >
+          <IconLink href="/divo" label={t.divo.ask}>
+            <Image src="/divo/head.webp" alt="" width={36} height={36} className="size-7 rounded-full" />
+          </IconLink>
+          <IconLink href="/notifications" label={unread > 0 ? `${t.notifications.short}: ${unread} ${t.notifications.unread}` : t.notifications.short}>
             <Bell size={18} aria-hidden />
-            {t.notifications.short}
             {unread > 0 && (
-              <span className="rounded-full bg-warn px-1.5 text-xs font-bold text-navy">
-                {unread}
-                <span className="sr-only"> {t.notifications.unread}</span>
+              <span
+                aria-hidden
+                className="absolute -end-1 -top-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-warn px-1 text-[10px] font-bold leading-none text-navy ring-2 ring-navy"
+              >
+                {unread > 99 ? "99+" : unread}
               </span>
             )}
-          </Link>
-          <Link
-            href="/settings"
-            className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-muted"
-          >
+          </IconLink>
+          <IconLink href="/settings" label={t.nav.settings}>
             <Settings size={18} aria-hidden />
-            {t.nav.settings}
-          </Link>
+          </IconLink>
         </div>
       </header>
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">{fmt(h.hello, { name: partner.name })}</p>
-        <Link
-          href="/divo"
-          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-blue/50 bg-blue/10 ps-1 pe-4 text-sm font-bold"
-        >
-          <Image src="/divo/head.webp" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
-          {t.divo.ask}
-        </Link>
-      </div>
+      <p className="text-sm text-muted">{fmt(h.hello, { name: partner.name })}</p>
 
       <PasskeyOffer
         labels={{
@@ -98,15 +87,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
       <section
         aria-labelledby="cash-title"
-        className="relative isolate overflow-hidden rounded-[var(--radius-card)] border border-line bg-linear-to-br from-blue/45 via-surface to-green/30 p-6 shadow-[0_18px_40px_-24px_rgb(17_162_235/0.5)]"
+        className="relative isolate overflow-hidden rounded-[var(--radius-card)] border border-line bg-linear-to-br from-blue/45 via-surface to-green/30 p-4 shadow-[0_18px_40px_-24px_rgb(17_162_235/0.5)]"
       >
-        <NodeNetwork className="absolute -end-8 -top-6 -z-10 w-60 opacity-35" delay="calc(var(--intro-delay) + 0.3s)" />
-        <h1 id="cash-title" className="text-sm font-semibold text-paper/80">
+        <NodeNetwork className="absolute -end-8 -top-6 -z-10 w-52 opacity-35" delay="calc(var(--intro-delay) + 0.3s)" />
+        <h1 id="cash-title" className="text-[13px] font-semibold text-paper/80">
           {h.cashTitle}
         </h1>
         {hasWallets ? (
           <>
-            <p className="mt-2 text-4xl font-bold tracking-tight">
+            <p className="mt-1 text-3xl font-bold tracking-tight">
               <span className={cash.total < 0 ? "text-danger" : undefined}>
                 <CountUp value={cash.total / 100} currency="EGP" lang={lang} />
               </span>
@@ -120,29 +109,29 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </>
         ) : (
           <>
-            <p className="mt-2 text-4xl font-bold tracking-tight">{t.app.none}</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight">{t.app.none}</p>
             <p className="mt-2 text-xs text-paper/70">{h.cashEmpty}</p>
             <Link href="/money/wallets/new" className="mt-3 inline-flex h-10 items-center rounded-full bg-paper px-4 text-sm font-bold text-navy">
               {h.addWallets}
             </Link>
           </>
         )}
-        <div className="mt-5 grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px]">
           {[
             { label: h.treasury, p: cash.treasury, href: "/money/treasury" },
             { label: h.owedPartners, p: cash.owed, href: "/money/partners" },
             { label: h.free, p: cash.free, href: "/money" },
           ].map((x) => (
-            <Link key={x.label} href={x.href} className="rounded-xl bg-navy/50 px-2 py-3 transition active:scale-[0.97] active:bg-navy/70">
+            <Link key={x.label} href={x.href} className="flex flex-col justify-between rounded-xl bg-navy/50 px-1 py-2.5 transition active:scale-[0.97] active:bg-navy/70">
               <span className="block text-paper/70">{x.label}</span>
-              <span className="mt-1 block text-base font-bold">
+              <span className="mt-1 block text-[13px] font-bold">
                 <Amount p={x.p} lang={lang} tone />
               </span>
             </Link>
           ))}
         </div>
         {hasWallets && (
-          <ul className="mt-4 space-y-1.5 text-xs">
+          <ul className="mt-3 space-y-1.5 text-xs">
             {cash.wallets.map((w) => (
               <li key={w.id} className="flex justify-between gap-3">
                 <span className="truncate text-paper/70">{walletLabel(w)}</span>
@@ -158,22 +147,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {mine && (
         <Link
           href={`/money/partners/${partner.id}`}
-          className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line/80 bg-surface/90 px-5 py-3 transition active:scale-[0.99]"
+          className="flex min-h-14 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line/80 bg-surface/90 px-4 py-2.5 transition active:scale-[0.99]"
         >
           <span>
-            <span className="block font-bold">{h.myAccount}</span>
+            <span className="block text-sm font-bold">{h.myAccount}</span>
             <span className="block text-xs text-muted">{mine.balance === 0 ? h.mySettled : mine.balance > 0 ? h.myOwed : h.myOwe}</span>
           </span>
-          <span className="text-lg font-bold">
+          <span className="text-base font-bold">
             <CountUp value={Math.abs(mine.balance) / 100} currency="EGP" lang={lang} />
           </span>
         </Link>
       )}
 
-      <div className="grid grid-cols-3 gap-3">
-        <QuickAction href="/money/quick-sale" icon={<Zap size={22} aria-hidden />} label={h.quickSale} primary />
-        <QuickAction href="/money/expenses/new?back=%2F" icon={<Receipt size={22} aria-hidden />} label={h.newExpense} />
-        <QuickAction href="/renewals/new" icon={<RefreshCw size={22} aria-hidden />} label={h.newRenewal} />
+      <div className="grid grid-cols-3 gap-2">
+        <QuickAction href="/money/quick-sale" icon={<Zap size={18} aria-hidden />} label={h.quickSale} primary />
+        <QuickAction href="/money/expenses/new?back=%2F" icon={<Receipt size={18} aria-hidden />} label={h.newExpense} />
+        <QuickAction href="/renewals/new" icon={<RefreshCw size={18} aria-hidden />} label={h.newRenewal} />
       </div>
 
       {closeDue && (
@@ -229,7 +218,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           ].map((x) => (
             <div key={x.label}>
               <dt className="text-xs text-muted">{x.label}</dt>
-              <dd className="mt-1 text-lg font-bold">
+              <dd className="mt-1 text-[15px] font-bold">
                 <Amount p={x.p} lang={lang} tone />
               </dd>
             </div>
@@ -237,6 +226,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </dl>
       </Card>
     </div>
+  );
+}
+
+/** A round icon button: 40px to look at, 44px to tap. The label is for screen readers and long-press. */
+function IconLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      title={label}
+      className="relative grid size-10 shrink-0 place-items-center rounded-full border border-line/80 bg-surface/80 text-paper/80 transition before:absolute before:-inset-0.5 active:scale-95 active:bg-surface-2"
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -254,7 +257,7 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className={`flex h-24 flex-col items-center justify-center gap-2 rounded-2xl px-1 text-center text-sm font-bold transition active:scale-[0.97] ${
+      className={`flex h-17 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-xs font-bold transition active:scale-[0.97] ${
         primary
           ? "bg-green text-navy shadow-[0_10px_26px_-12px_rgb(27_165_86/0.85)]"
           : "border border-line/80 bg-surface/90 text-paper"

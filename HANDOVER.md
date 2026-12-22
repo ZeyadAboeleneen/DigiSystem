@@ -100,7 +100,8 @@ Choices made in the file: rows have only a month, so they are dated the 1st (the
 - **Count-up:** `src/components/count-up.tsx` for big money figures (Home's total and My account). The server renders the real figure first.
 - **Login:** gradient header with waves; the code step reshapes the header (`data-login-step` on `<html>`).
 - **Tab bar** (`src/components/bottom-nav.tsx`, CSS under "Tab bar"): a floating capsule 16px above the safe area. Outline icons; the active tab shows a filled icon (`src/components/tab-icons.tsx`, drawn on lucide's geometry) and its label, on a raised pill that glides on a spring (stiffness 300, damping 30). Each tab has an "activeness" spring; label widths, icon cross-fades and the pill are all derived from those four numbers, so a tap mid-flight turns it around without a jump. At rest it is plain CSS. Reduced motion: the pill moves instantly. Only the active tab shows its label now (Zeyad's call, 2026-12-22; spec §7 said a label on every tab); every link keeps its name for screen readers.
-- **Sticky action bars** (save buttons, DIVO's input, Payment/Expense) use `bottom-above-nav` so they sit just above the floating bar; use it for any new one.
+- **Sticky action bars** (save buttons, DIVO's input, Payment/Expense) use `bottom-above-nav` so they sit just above the floating bar; use it for any new one. It also carries their backdrop down behind the tab bar, so no text peeks between the two.
+- **Phone sizes** (Zeyad asked for smaller, balanced screens, 2026-12-22): round icon buttons 40px with a 44px tap area; header pills 40px; main buttons 48px (`h-12`, 15px text); page titles `text-xl`; Home's total `text-3xl`, other big figures `text-2xl`; cards `p-4`. Text inputs keep 16px text, or iPhones zoom in on focus. Home's header is icons only (DIVO, alerts, settings), each with an `aria-label`. Check new screens at 320px wide: nothing may be wider than the screen.
 
 ## Testing on a throwaway local database (no credentials needed)
 
@@ -133,6 +134,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Zeyad (with Claude) · Phone sizing pass: Home's header was wider than the screen, so it is now icons only (DIVO's face, alerts with a count, settings); buttons, titles, figures, cards, DIVO's header, login and the tab bar brought down to one balanced scale; Money's shortcuts four to a row; client tabs no longer touch. Measured at 320px: 18 screens in English and 3 in Arabic, none wider than the screen; looked at in both languages at 320 to 390px. Typecheck and `next build` pass. Not seen on a real phone.
 
 - 2026-12-22 · Zeyad (with Claude) · Floating bottom tab bar (from Zeyad's reference video and spec): capsule above the safe area, filled icon + label on the active tab, spring pill (300/30) with cross-fading icons and labels, optimistic move on tap. Sticky action bars moved above it. Checked at phone size in English and Arabic: pill path sampled every frame (no step over 24px), interrupted taps turn around smoothly, the pill stays put through a language switch. Typecheck and `next build` pass. Reduced motion not checked live (the pane can't emulate it).
 

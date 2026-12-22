@@ -80,7 +80,7 @@ export function BusinessForm({
       </fieldset>
 
       {state.errors?._form && <p role="alert" className="text-sm text-danger">{state.errors._form}</p>}
-      <button type="submit" disabled={pending} className="h-14 w-full rounded-2xl bg-blue text-base font-bold text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="h-12 w-full rounded-2xl bg-blue text-[15px] font-bold text-white disabled:opacity-60">
         {pending ? labels.saving : labels.save}
       </button>
       <Link href="/settings" className="flex h-12 items-center justify-center text-sm font-semibold text-muted">

@@ -37,17 +37,17 @@ export default async function LoginPage() {
             height={158}
             priority
             data-intro-target
-            className="mt-6 h-auto w-40"
+            className="mt-6 h-auto w-34"
           />
         </div>
         <Waves className="absolute inset-x-0 -bottom-px h-28" />
       </div>
 
       <div className="relative mx-auto w-full max-w-sm flex-1 px-6 pb-safe">
-        <h1 className="rise text-3xl font-bold tracking-tight" style={at(0)}>
+        <h1 className="rise text-2xl font-bold tracking-tight" style={at(0)}>
           {t.welcome}
         </h1>
-        <p className="rise mt-2 mb-7 text-sm text-muted" style={at(1)}>
+        <p className="rise mt-1.5 mb-6 text-sm text-muted" style={at(1)}>
           {t.intro}
         </p>
         <div className="rise" style={at(2)}>

@@ -261,10 +261,10 @@ export function InvoiceForm({
       )}
 
       <div className="sticky bottom-above-nav flex gap-3 bg-navy/90 py-3 backdrop-blur">
-        <button type="submit" disabled={pending} className="h-14 flex-1 rounded-2xl bg-green text-base font-bold text-navy disabled:opacity-60">
+        <button type="submit" disabled={pending} className="h-12 flex-1 rounded-2xl bg-green text-[15px] font-bold text-navy disabled:opacity-60">
           {pending ? labels.saving : labels.submit}
         </button>
-        <Link href={cancelHref} className="flex h-14 items-center rounded-2xl border border-line px-5 text-sm font-semibold text-muted">
+        <Link href={cancelHref} className="flex h-12 items-center rounded-2xl border border-line px-5 text-sm font-semibold text-muted">
           {labels.cancel}
         </Link>
       </div>

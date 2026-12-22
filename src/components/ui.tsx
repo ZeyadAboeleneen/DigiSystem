@@ -15,9 +15,9 @@ export function PageHeader({
   back?: { href: string; label: string };
 }) {
   return (
-    <header className="px-5 pt-6 pb-4">
+    <header className="px-5 pt-5 pb-4">
       {back && (
-        <Link href={back.href} className="mb-3 inline-flex h-9 items-center gap-1 text-sm font-semibold text-blue-tint">
+        <Link href={back.href} className="mb-1.5 inline-flex h-9 items-center gap-1 text-[13px] font-semibold text-blue-tint">
           <ChevronLeft size={18} aria-hidden className="rtl:hidden" />
           <ChevronRight size={18} aria-hidden className="ltr:hidden" />
           {back.label}
@@ -25,10 +25,10 @@ export function PageHeader({
       )}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 dir="auto" className="truncate text-2xl font-bold tracking-tight rtl:text-right">{title}</h1>
+          <h1 dir="auto" className="truncate text-xl font-bold tracking-tight rtl:text-right">{title}</h1>
           {/* Brand accent: blue leads into green. */}
-          <span aria-hidden className="mt-2 block h-1 w-8 rounded-full bg-linear-to-r from-blue-tint to-green-tint" />
-          {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
+          <span aria-hidden className="mt-1.5 block h-[3px] w-7 rounded-full bg-linear-to-r from-blue-tint to-green-tint" />
+          {subtitle && <p className="mt-2 text-[13px] text-muted">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -39,7 +39,7 @@ export function PageHeader({
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <section
-      className={`rounded-[var(--radius-card)] border border-line/80 bg-surface/90 p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] ${className}`}
+      className={`rounded-[var(--radius-card)] border border-line/80 bg-surface/90 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] ${className}`}
     >
       {children}
     </section>
@@ -70,7 +70,7 @@ export function PrimaryLink({ href, children }: { href: string; children: ReactN
   return (
     <Link
       href={href}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-green px-4 text-sm font-bold text-navy shadow-[0_8px_22px_-10px_rgb(27_165_86/0.8)] transition active:scale-[0.97]"
+      className="relative flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-green px-3.5 text-[13px] before:absolute before:-inset-0.5 font-bold text-navy shadow-[0_8px_22px_-10px_rgb(27_165_86/0.8)] transition active:scale-[0.97]"
     >
       {children}
     </Link>
@@ -79,7 +79,7 @@ export function PrimaryLink({ href, children }: { href: string; children: ReactN
 
 export function SecondaryLink({ href, children, external = false }: { href: string; children: ReactNode; external?: boolean }) {
   const cls =
-    "flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-paper transition active:scale-[0.97] active:bg-surface-2";
+    "relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] before:absolute before:-inset-0.5 font-semibold text-paper transition active:scale-[0.97] active:bg-surface-2";
   // Files (PDFs) open in their own view, outside the app's router.
   if (external) {
     return (
@@ -105,7 +105,7 @@ const tones = {
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: keyof typeof tones }) {
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${tones[tone]}`}>
       {children}
     </span>
   );

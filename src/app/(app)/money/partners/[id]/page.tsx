@@ -57,7 +57,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
       <div className="space-y-4 px-5">
         <Card>
           <p className="text-sm text-muted">{position.balance === 0 ? pt.settled : position.balance > 0 ? pt.positive : pt.negative}</p>
-          <p className="mt-1 text-3xl font-bold"><Amount p={position.balance} lang={lang} tone /></p>
+          <p className="mt-1 text-2xl font-bold"><Amount p={position.balance} lang={lang} tone /></p>
           {(position.owesTreasury > 0 || position.lentCompany > 0) && (
             <dl className="mt-3 space-y-1 text-sm">
               {position.owesTreasury > 0 && (

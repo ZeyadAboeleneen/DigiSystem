@@ -67,15 +67,15 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           <dl className="grid grid-cols-3 gap-2 text-center">
             <div>
               <dt className="text-xs text-muted">{mt.revenue}</dt>
-              <dd className="mt-1 text-base font-bold text-green-tint"><Amount p={figures.revenue} lang={lang} /></dd>
+              <dd className="mt-1 text-[15px] font-bold text-green-tint"><Amount p={figures.revenue} lang={lang} /></dd>
             </div>
             <div>
               <dt className="text-xs text-muted">{mt.expenses}</dt>
-              <dd className="mt-1 text-base font-bold"><Amount p={figures.expenses} lang={lang} /></dd>
+              <dd className="mt-1 text-[15px] font-bold"><Amount p={figures.expenses} lang={lang} /></dd>
             </div>
             <div>
               <dt className="text-xs text-muted">{mt.net}</dt>
-              <dd className="mt-1 text-base font-bold"><Amount p={figures.net} lang={lang} tone /></dd>
+              <dd className="mt-1 text-[15px] font-bold"><Amount p={figures.net} lang={lang} tone /></dd>
             </div>
           </dl>
           {(figures.treasuryPurchases > 0 || figures.feeEgp > 0) && (
@@ -113,10 +113,10 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           {closed && <p className="mt-2 text-xs text-muted">{mt.lockedHint}</p>}
         </Card>
 
-        <nav className="grid grid-cols-3 gap-2" aria-label={mt.title}>
+        <nav className="grid grid-cols-4 gap-2" aria-label={mt.title}>
           {links.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="flex h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface text-xs font-semibold">
-              <Icon size={20} aria-hidden className="text-blue-tint" />
+            <Link key={href} href={href} className="flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-0.5 text-center text-[11px] leading-tight font-semibold">
+              <Icon size={18} aria-hidden className="text-blue-tint" />
               {label}
             </Link>
           ))}

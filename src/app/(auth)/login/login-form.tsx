@@ -10,7 +10,7 @@ const initial: LoginState = { step: "email", email: "" };
 const inputClass =
   "w-full rounded-2xl border border-line bg-surface/80 px-4 text-paper transition placeholder:text-muted/50 focus:border-blue-tint focus:bg-surface-2 focus:shadow-[0_0_0_4px_rgb(17_162_235/0.15)] focus:outline-none";
 const buttonClass =
-  "group flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-green text-base font-bold text-navy shadow-[0_10px_28px_-12px_rgb(27_165_86/0.8)] transition active:scale-[0.98] disabled:opacity-60";
+  "group flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green text-[15px] font-bold text-navy shadow-[0_10px_28px_-12px_rgb(27_165_86/0.8)] transition active:scale-[0.98] disabled:opacity-60";
 
 /** The arrow points forward in either language and nudges on press. */
 function Forward() {
@@ -50,7 +50,7 @@ export function LoginForm({ t }: { t: Dict["auth"] }) {
           aria-describedby="email-hint email-error"
           aria-invalid={Boolean(sendState.error)}
           placeholder="name@gmail.com"
-          className={`${inputClass} h-14 text-start text-base`}
+          className={`${inputClass} h-12 text-start text-base`}
         />
         {sendState.error && (
           <p id="email-error" role="alert" className="text-sm text-danger">
@@ -104,7 +104,7 @@ function CodeStep({ email, t }: { email: string; t: Dict["auth"] }) {
           aria-describedby="code-hint code-error"
           aria-invalid={Boolean(state.error)}
           placeholder="••••••"
-          className={`${inputClass} h-16 text-center text-3xl font-bold tracking-[0.5em]`}
+          className={`${inputClass} h-14 text-center text-2xl font-bold tracking-[0.5em]`}
         />
         {state.error && (
           <p id="code-error" role="alert" className="text-sm text-danger">
