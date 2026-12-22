@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { db } from "../src/lib/db";
 import { parseDay, todayCairo } from "../src/lib/format";
-import { addMonths, cashPosition, confirmClose, currentMonth, dec, isLocked, monthFigures, monthOf, num, partnerPositions, pi, treasuryBalance } from "../src/lib/money";
+import { cashPosition, confirmClose, dec, isLocked, monthFigures, monthOf, num, partnerPositions, pi, treasuryBalance } from "../src/lib/money";
 import { EXPENSE_CATEGORIES } from "../src/lib/schemas";
 import { buildSearchText } from "../src/lib/text";
 
@@ -23,6 +23,8 @@ const Plan = z.strictObject({
   key: z.string().min(1), // remembered in settings so the same file cannot go in twice
   wallets: z.array(z.strictObject({
     key: z.string(), name: z.string(), kind: z.enum(["instapay", "vodafone_cash", "bank", "cash", "card", "other"]), holder: z.string().nullable(), openingOn: day,
+    // What it really held on that day. Older rows are history and do not move it. null = not known yet, so nothing can be written.
+    opening: z.number().nonnegative().nullable(),
   })),
   clients: z.array(z.strictObject({ key: z.string(), name: z.string(), notes: note })),
   payments: z.array(z.strictObject({
@@ -35,7 +37,9 @@ const Plan = z.strictObject({
     wallet: z.string().optional(), partner: z.string().optional(), chargedTo: z.enum(["month", "treasury"]), note,
   }).refine((e) => !!e.wallet !== !!e.partner, "exactly one of wallet or partner")),
   payouts: z.array(z.strictObject({ partner: z.string(), wallet: z.string(), amount, on: day, note })),
-  expected: z.record(z.string(), z.strictObject({ revenue: z.number(), expenses: z.number() })), // per month, worked out separately
+  expected: z.record(z.string(), z.strictObject({ revenue: z.number(), expenses: z.number(), treasury: z.number() })), // per month, worked out separately
+  // The partners had already settled everything before this day (the 1st of the first month run in the app).
+  settledBefore: day.refine((d) => d.endsWith("-01"), "must be the 1st of a month"),
 });
 
 const args = process.argv.slice(2);
@@ -59,7 +63,7 @@ async function main() {
 
   if (flag("--close")) {
     if (!done) die("import the file first (--write)");
-    await closeAll(months, me);
+    await closeAll(months, me, plan);
     return;
   }
 
@@ -79,7 +83,7 @@ async function main() {
   }
   for (const w of plan.wallets) {
     if (w.holder) partner(w.holder);
-    if (rows.some((r) => r.wallet === w.key && r.on < w.openingOn)) die(`${w.name}: a row is dated before the wallet opens`);
+    if (w.openingOn !== plan.settledBefore) die(`${w.name}: must open on ${plan.settledBefore}, the day the app takes over`);
   }
   for (const m of months) if (await isLocked(`${m}-01`)) die(`${m} is already closed`);
   for (const w of plan.wallets) if (await db.wallet.findFirst({ where: { name: w.name } })) die(`a wallet called "${w.name}" already exists`);
@@ -91,12 +95,16 @@ async function main() {
   for (const m of months) {
     const rev = sum(plan.payments.filter((r) => monthOf(r.on) === m));
     const exp = sum(plan.expenses.filter((r) => monthOf(r.on) === m && r.chargedTo === "month"));
-    const ok = rev === pi(plan.expected[m].revenue) && exp === pi(plan.expected[m].expenses);
+    const buy = sum(plan.expenses.filter((r) => monthOf(r.on) === m && r.chargedTo === "treasury"));
+    const ok = rev === pi(plan.expected[m].revenue) && exp === pi(plan.expected[m].expenses) && buy === pi(plan.expected[m].treasury);
     if (!ok) bad++;
-    console.log(`${m}  income ${money(rev).padStart(10)}  expenses ${money(exp).padStart(10)}  net ${money(rev - exp).padStart(10)}  ${ok ? "ok" : "DOES NOT MATCH expected"}`);
+    console.log(`${m}  income ${money(rev).padStart(10)}  expenses ${money(exp).padStart(10)}  from the company's share ${money(buy).padStart(10)}  ${ok ? "ok" : "DOES NOT MATCH expected"}`);
   }
   if (bad) die("totals do not match; nothing written");
   console.log(`${plan.wallets.length} wallets, ${plan.clients.length} clients, ${plan.payments.length} payments, ${plan.expenses.length} expenses, ${plan.payouts.length} partner payouts`);
+  const unknown = plan.wallets.filter((w) => w.opening === null).map((w) => w.name);
+  if (unknown.length) console.log(`! Still needed: what these held on ${plan.settledBefore}: ${unknown.join(", ")}`);
+  if (flag("--write") && unknown.length) die("fill in \"opening\" for every wallet first; nothing written");
   if (!flag("--write")) return console.log("Checked only. Nothing written. Add --write to import.");
 
   await db.$transaction(
@@ -104,7 +112,7 @@ async function main() {
       await tx.setting.create({ data: { key: marker, value: { at: new Date().toISOString(), by } } }); // unique key: a parallel run fails here
       const wallets = new Map<string, string>();
       for (const w of plan.wallets) {
-        const row = await tx.wallet.create({ data: { name: w.name, kind: w.kind, holderPartnerId: w.holder ? partner(w.holder) : null, openingOn: parseDay(w.openingOn) } });
+        const row = await tx.wallet.create({ data: { name: w.name, kind: w.kind, holderPartnerId: w.holder ? partner(w.holder) : null, openingOn: parseDay(w.openingOn), openingBalance: dec(pi(w.opening)) } });
         wallets.set(w.key, row.id);
       }
       const clients = new Map<string, string>();
@@ -158,16 +166,15 @@ async function main() {
   if (!already)
     for (const m of months) {
       const f = await monthFigures(m);
-      if (f.revenue !== pi(plan.expected[m].revenue) || f.expenses !== pi(plan.expected[m].expenses)) console.log(`! ${m} reads back differently: income ${money(f.revenue)}, expenses ${money(f.expenses)}`);
+      if (f.revenue !== pi(plan.expected[m].revenue) || f.expenses !== pi(plan.expected[m].expenses) || f.treasuryPurchases !== pi(plan.expected[m].treasury)) console.log(`! ${m} reads back differently: income ${money(f.revenue)}, expenses ${money(f.expenses)}`);
     }
   console.log("Imported.");
   await summary();
 }
 
-/** Close every finished month of the file that is still open, oldest first. Stops at the first refusal. */
-async function closeAll(months: string[], me: string) {
-  const last = addMonths(currentMonth(), -1);
-  for (const m of months.filter((x) => x <= last)) {
+/** Close every settled month of the file that is still open, oldest first (later months are closed in the app). Stops at the first refusal. */
+async function closeAll(months: string[], me: string, plan: z.infer<typeof Plan>) {
+  for (const m of months.filter((x) => x < monthOf(plan.settledBefore))) {
     if (await isLocked(`${m}-01`)) {
       console.log(`${m}  already closed`);
       continue;
@@ -176,7 +183,35 @@ async function closeAll(months: string[], me: string) {
     if (!r.ok) die(`${m} cannot be closed: ${r.plan.gate.ok ? "its loss needs a partner to cover it, close it in the app" : r.plan.gate.reason}`);
     console.log(`${m}  net ${money(r.plan.net).padStart(10)}  treasury ${money(r.plan.treasuryCut + r.plan.leftover).padStart(9)}  each: ${r.plan.shares.map((s) => `${s.name} ${money(s.share)}`).join(", ")}`);
   }
+  await settle(me, plan);
   await summary();
+}
+
+/**
+ * Everything before settledBefore was already paid out between the partners, so nobody is owed anything and the
+ * company's money that day is what the wallets held. The amounts actually taken each month were not recorded:
+ * one clearly named adjustment per partner says so, instead of inventing payouts.
+ */
+async function settle(me: string, plan: z.infer<typeof Plan>) {
+  const key = `import:${plan.key}:settled`;
+  if (await db.setting.findUnique({ where: { key } })) return console.log("already settled");
+  const on = parseDay(plan.settledBefore);
+  if (await isLocked(plan.settledBefore)) die(`${plan.settledBefore} is in a closed month`);
+  const note = "Settled before the app started";
+  const before = { occurredOn: { lt: on } };
+  await db.$transaction(async (tx) => {
+    await tx.setting.create({ data: { key, value: { at: new Date().toISOString() } } });
+    const owed = await tx.partnerLedger.groupBy({ by: ["partnerId"], where: before, _sum: { amountEgp: true } });
+    for (const o of owed) {
+      const amt = pi(o._sum.amountEgp);
+      if (amt) await tx.partnerLedger.create({ data: { partnerId: o.partnerId, kind: "adjustment", amountEgp: dec(-amt), occurredOn: on, note, createdBy: me } });
+    }
+    const held = plan.wallets.reduce((s, w) => s + pi(w.opening), 0);
+    const diff = held - pi((await tx.treasuryMove.aggregate({ where: before, _sum: { amountEgp: true } }))._sum.amountEgp);
+    if (diff) await tx.treasuryMove.create({ data: { kind: "adjustment", amountEgp: dec(diff), occurredOn: on, note, createdBy: me } });
+    await tx.auditLog.create({ data: { partnerId: me, action: "settle", entityType: "history", entityId: plan.key, after: { held, treasuryAdjustment: diff } } });
+    console.log(`Settled up to ${plan.settledBefore}: partners at zero, company money ${money(held)} (treasury adjusted by ${money(diff)})`);
+  });
 }
 
 async function summary() {

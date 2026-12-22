@@ -57,11 +57,12 @@ Checks before pushing: `npm run typecheck`. Before a big push, also `npm run bui
 
 `scripts/import-history.ts` reads `data/import-2026.json`, made from the workbook with the partners' answers applied. It holds real names and amounts, so `data/` is git-ignored: it is only on Rawan's machine and has to be copied to the server privately. Take a backup first.
 
-1. `npm run import:history -- data/import-2026.json --by Rawan` checks everything and writes nothing.
-2. The same with `--write` imports, in one transaction, and refuses to run twice.
-3. **Before closing, in the app:** enter what each partner already took (Money → Partners), dated in the month it was taken, and look over the rows. After closing, those months are locked.
-4. The same with `--close` closes the finished months in order, with the app's own close.
-5. Compare each wallet with its real balance and correct the difference. Most rows don't say where the money was received, so they sit in a wallet called "Company — account not recorded".
+**How the past months are counted (the partners' rule):** each partner took 30% of the month's whole income, the company kept 10%, and every expense came out of that 10%. So every past expense is charged to the treasury. Everything before 2026-12-01 is already settled: nobody is owed anything from it.
+
+1. Fill in `opening` for each of the four wallets in the JSON: what it held on 2026-12-01, before December's income. `0` is fine; `null` means unknown and stops the import.
+2. `npm run import:history -- data/import-2026.json --by Rawan` checks everything and writes nothing.
+3. The same with `--write` imports, in one transaction, and refuses to run twice. Look over the rows in the app.
+4. The same with `--close` closes December 2025 to November 2026 with the app's own close, then adds one adjustment per partner ("Settled before the app started") that brings them to zero, and one on the treasury that sets it to what the wallets held. December 2026 stays open.
 
 On the server, commands run in the `migrate` image; see [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
@@ -119,7 +120,9 @@ If Postgres is installed but you don't know its password, start a private one in
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
 
-- 2026-12-22 · Rawan (with Claude) · 2026 data import built (`scripts/import-history.ts`, `npm run import:history`). Rawan answered the workbook's questions: past months are recalculated and closed like any other. Tested on a throwaway database: every month matches the workbook's summary plus the confirmed corrections, the 12 closes match a hand calculation, a second import and an altered file are refused. Unfinished: the real run (needs the deployed database), and what each partner took after December 2025, which the workbook doesn't record.
+- 2026-12-22 · Rawan (with Claude) · Import changed to the partners' real rule for past months (30% of income each, 10% to the company, all expenses out of the 10%, all settled before December 2026). Tested again on a throwaway database: every month splits 30/30/30/10, partners end at zero, treasury equals the opening money. Unfinished: the wallets' real balances on 2026-12-01, the real run after deployment, and **a decision**: from December 2026 the app still takes expenses off before the split (spec v1.1, §6.2), which is not how the partners did it until now.
+
+- 2026-12-22 · Rawan (with Claude) · 2026 data import built (`scripts/import-history.ts`, `npm run import:history`). Rawan answered the workbook's questions: past months are recalculated and closed like any other. Tested on a throwaway database: every month matches the workbook's summary plus the confirmed corrections, the 12 closes match a hand calculation, a second import and an altered file are refused. (Changed the same day, see the line above.)
 
 - 2026-12-22 · Rawan (with Claude) · Contract blanks can be optional (`{{key?|Label}}`); "additional terms" in the starter DigiSpace template now is. A database seeded before today keeps its old template text: add the `?` in Settings → Contract templates. Fixed: month close, alerts and passkeys showed the previous day for anything done just after midnight in Cairo (use `formatMoment` for timestamps, `formatDate` for business dates); the Treasury page now looks up its % by the Cairo day. Tested on a throwaway database, including that the Shares screen refuses a closed month.
 
