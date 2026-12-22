@@ -33,6 +33,10 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 4. **Import the 2026 data** once the real database exists: see "Importing the 2026 data" below. Its open questions are answered. The workbook and the file made from it are **never** committed.
 5. **Deployment, last:** the files are ready in `deploy/` (Dockerfile, Compose, nginx block, backup and restore scripts); follow [deploy/DEPLOY.md](deploy/DEPLOY.md). The address is `os.digitivaa.com` and the sender is `digitivaa@gmail.com`; still needs the DNS record and a Gmail App Password (both at the top of DEPLOY.md). The Docker image itself has not been built yet (no Docker on the machine that wrote it): the first `docker compose … up --build` on the server is its first build, so read its output.
 
+### Sign-in emails
+
+Each partner changes their own in Settings → Change my email (a code goes to the new address first). From the machine that runs the app, `npm run partner:email` lists them and `npm run partner:email -- Rawan new@gmail.com` changes one (on the server, in the `migrate` image). `PARTNERS` in `.env` only creates partners who don't exist yet; it never changes an email.
+
 ### Small known gaps (not blocking)
 
 - Expense categories have no edit screen yet; the spec lists them under Settings (§7). They come from `prisma/seed.ts`.
@@ -52,6 +56,10 @@ You need Node 22.12 or newer (this machine uses 22.14) and PostgreSQL (any recen
    - Leave `SMTP_HOST` empty. The login code is then printed in the dev server's terminal instead of being emailed.
 3. `npx prisma migrate deploy`, then `npm run db:generate`, then `npm run db:seed`
 4. `npm run dev`, open the app, log in with your partner email, and take the code from the terminal.
+
+**On a phone, same Wi-Fi:** in `.env` set `DEV_ORIGINS` to the computer's address on the Wi-Fi (like `192.168.1.14`) and `APP_URL` to `http://<that address>:3001`, run `npx.cmd next dev -H 0.0.0.0 -p 3001` in PowerShell, and open that address on the phone. Face ID, push and installing the app need the real `https://` address, so they wait for deployment.
+
+**Two databases on Zeyad's machine:** `digitiva_os` (test data) and `digitiva_real` (the three partners' real emails, nothing else yet; it is waiting for `data/import-2026.json`). `DATABASE_URL` in `.env` picks one.
 
 Checks before pushing: `npm run typecheck`. Before a big push, also `npm run build`.
 
@@ -134,6 +142,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Zeyad (with Claude) · Partners can change their sign-in email (screen and `npm run partner:email`), tested on the test database. The seed no longer adds a fourth partner after an email change (it looked partners up by email only, and runs on every deploy). Codes are printed in the terminal when `SMTP_PASS` is empty (in production that is an error, as before). Builds no longer copy the workbook, `data/`, `storage/` or `backups/`. The app runs on Zeyad's Wi-Fi for trying on a phone, on a new empty database with the real emails. Unfinished: **Rawan, please send `data/import-2026.json` to Zeyad privately** (not through the repo); the workbook alone can't replace it, because your confirmed corrections are only in that file.
 
 - 2026-12-22 · Zeyad (with Claude) · Phone sizing pass: Home's header was wider than the screen, so it is now icons only (DIVO's face, alerts with a count, settings); buttons, titles, figures, cards, DIVO's header, login and the tab bar brought down to one balanced scale; Money's shortcuts four to a row; client tabs no longer touch. Measured at 320px: 18 screens in English and 3 in Arabic, none wider than the screen; looked at in both languages at 320 to 390px. Typecheck and `next build` pass. Not seen on a real phone.
 

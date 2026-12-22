@@ -108,6 +108,12 @@ export default async function SettingsPage() {
               </li>
             ))}
           </ul>
+          <div className="mt-3">
+            <SecondaryLink href="/settings/email">
+              <Pencil size={16} aria-hidden />
+              {s.emailEdit}
+            </SecondaryLink>
+          </div>
         </Card>
 
         <Card>

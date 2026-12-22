@@ -12,6 +12,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Trying the dev server from a phone on the same Wi-Fi: DEV_ORIGINS holds this machine's address there.
+  allowedDevOrigins: process.env.DEV_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean),
   // Signed contracts are uploaded through a server action (a phone photo or a scanned PDF).
   experimental: { serverActions: { bodySizeLimit: "16mb" } },
   // The PDF renderer reads the brand fonts from disk at run time; keep them in the standalone build.
@@ -23,6 +25,8 @@ const nextConfig: NextConfig = {
       "./node_modules/playwright-core/**/*",
     ],
   },
+  // Private files that may sit in the project folder must never be copied into a build.
+  outputFileTracingExcludes: { "/*": ["./*.xlsx", "./data/**/*", "./storage/**/*", "./backups/**/*"] },
   serverExternalPackages: ["playwright-core", "web-push"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

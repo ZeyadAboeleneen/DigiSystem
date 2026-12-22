@@ -3,13 +3,13 @@ import nodemailer from "nodemailer";
 
 /**
  * Sends the 6-digit login code (spec §9).
- * Without SMTP_HOST (development) the code is printed to the server log instead.
+ * Without SMTP_HOST or SMTP_PASS (development) the code is printed to the server log instead.
  */
 export async function sendLoginCode(to: string, code: string) {
   const host = process.env.SMTP_HOST;
-  if (!host) {
+  if (!host || !process.env.SMTP_PASS) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("SMTP_HOST is not configured");
+      throw new Error("SMTP_HOST or SMTP_PASS is not configured");
     }
     console.info(`[dev] login code for ${to}: ${code}`);
     return;

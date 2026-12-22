@@ -38,11 +38,11 @@ function parsePartners(raw: string | undefined) {
 
 async function main() {
   for (const { name, email } of parsePartners(process.env.PARTNERS)) {
-    const partner = await db.partner.upsert({
-      where: { email },
-      update: { name },
-      create: { name, email, activeFrom: START },
-    });
+    // PARTNERS only creates people. Emails are changed in the app, and this runs on every deploy: looking up by
+    // email alone would add a fourth partner (and a fourth share) after a change.
+    const partner =
+      (await db.partner.findFirst({ where: { OR: [{ email }, { name }] } })) ??
+      (await db.partner.create({ data: { name, email, activeFrom: START } }));
     const hasWeight = await db.partnerWeight.findFirst({ where: { partnerId: partner.id } });
     if (!hasWeight) {
       await db.partnerWeight.create({ data: { partnerId: partner.id, weight: 1, effectiveFrom: START } });

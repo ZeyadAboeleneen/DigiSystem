@@ -13,6 +13,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "import:history": "tsx --conditions react-server scripts/import-history.ts",
+    "partner:email": "tsx scripts/partner-email.ts",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
