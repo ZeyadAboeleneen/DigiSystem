@@ -353,14 +353,110 @@ html:not([data-intro]) [data-intro-target] {
   50% { opacity: 0.45; }
 }
 
-/* ── Bottom navigation ─────────────────────────────────────────────── */
-.nav-pill {
-  background: linear-gradient(135deg, var(--color-blue), #1386cc);
-  box-shadow: 0 6px 18px -6px rgb(17 162 235 / 0.6);
-  animation: pill-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+/* ── Tab bar (src/components/bottom-nav.tsx) ──────────────────────────
+   A floating capsule above the safe area. At rest everything here is CSS;
+   while the pill glides, the component sets widths and opacities inline. */
+.tabbar-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: min(calc(100% - 32px), 30rem);
+  translate: -50% 0;
 }
-@keyframes pill-pop {
-  from { scale: 0.45 0.8; opacity: 0.3; }
+.tabbar {
+  position: relative;
+  display: flex;
+  height: 64px;
+  padding: 6px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(19 28 51 / 0.72);
+  box-shadow:
+    0 16px 40px -14px rgb(0 0 0 / 0.75),
+    0 2px 8px -2px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+.tab {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 14px;
+  border-radius: 999px;
+  color: var(--color-muted);
+  transition: color 0.25s;
+}
+.tab[data-active] { color: var(--color-paper); }
+.tab-icons {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  transition: scale 0.15s;
+}
+.tab:active .tab-icons { scale: 0.86; }
+.tab-icons > svg { grid-area: 1 / 1; }
+.tab-icon-filled { opacity: 0; }
+.tab[data-active] .tab-icon-filled { opacity: 1; }
+.tab[data-active] .tab-icon-outline { opacity: 0; }
+.tab-label {
+  display: block;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+}
+.tab-label > span {
+  display: inline-block;
+  width: max-content;
+  padding-inline-start: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tab[data-active] .tab-label { width: auto; opacity: 1; }
+
+/* The raised pill, with a hairline of the brand gradient around it. */
+.tab-pill,
+.tabbar:not([data-ready]) .tab[data-active] {
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)),
+    var(--color-surface-2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 6px 16px -6px rgb(0 0 0 / 0.6);
+}
+.tab-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 0;
+  opacity: 0;
+  will-change: transform, width;
+}
+.tab-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgb(17 162 235 / 0.55), rgb(82 215 102 / 0.4));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.tabbar[data-ready] .tab-pill { opacity: 1; }
+
+/* Sticky action bars sit just above the floating tab bar. */
+@utility bottom-above-nav {
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 /* ── App backdrop: the cover page's soft blue and green light ─────── */

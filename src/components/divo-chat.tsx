@@ -161,7 +161,7 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
           e.preventDefault();
           ask(text);
         }}
-        className="sticky bottom-20 flex gap-2 bg-navy/90 px-5 py-3 backdrop-blur"
+        className="sticky bottom-above-nav flex gap-2 bg-navy/90 px-5 py-3 backdrop-blur"
       >
         <input
           value={text}

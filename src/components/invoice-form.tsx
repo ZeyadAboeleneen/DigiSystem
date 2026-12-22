@@ -260,7 +260,7 @@ export function InvoiceForm({
         </p>
       )}
 
-      <div className="sticky bottom-20 flex gap-3 bg-navy/90 py-3 backdrop-blur">
+      <div className="sticky bottom-above-nav flex gap-3 bg-navy/90 py-3 backdrop-blur">
         <button type="submit" disabled={pending} className="h-14 flex-1 rounded-2xl bg-green text-base font-bold text-navy disabled:opacity-60">
           {pending ? labels.saving : labels.submit}
         </button>

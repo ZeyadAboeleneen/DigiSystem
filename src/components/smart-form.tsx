@@ -198,7 +198,7 @@ export function SmartForm({
         </p>
       )}
 
-      <div className="sticky bottom-20 flex gap-3 bg-navy/90 py-3 backdrop-blur">
+      <div className="sticky bottom-above-nav flex gap-3 bg-navy/90 py-3 backdrop-blur">
         <button
           type="submit"
           disabled={pending}

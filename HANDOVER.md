@@ -99,6 +99,8 @@ Choices made in the file: rows have only a month, so they are dated the 1st (the
 - **Every app screen** arrives block by block (`src/app/(app)/template.tsx` + `.page-enter` in globals.css: only `translate` and `opacity`, so press effects still work). `src/app/(app)/loading.tsx` shows a shimmering outline while a screen loads. Use `.rise` with `style={{ "--i": n }}` to stagger your own elements.
 - **Count-up:** `src/components/count-up.tsx` for big money figures (Home's total and My account). The server renders the real figure first.
 - **Login:** gradient header with waves; the code step reshapes the header (`data-login-step` on `<html>`).
+- **Tab bar** (`src/components/bottom-nav.tsx`, CSS under "Tab bar"): a floating capsule 16px above the safe area. Outline icons; the active tab shows a filled icon (`src/components/tab-icons.tsx`, drawn on lucide's geometry) and its label, on a raised pill that glides on a spring (stiffness 300, damping 30). Each tab has an "activeness" spring; label widths, icon cross-fades and the pill are all derived from those four numbers, so a tap mid-flight turns it around without a jump. At rest it is plain CSS. Reduced motion: the pill moves instantly. Only the active tab shows its label now (Zeyad's call, 2026-12-22; spec §7 said a label on every tab); every link keeps its name for screen readers.
+- **Sticky action bars** (save buttons, DIVO's input, Payment/Expense) use `bottom-above-nav` so they sit just above the floating bar; use it for any new one.
 
 ## Testing on a throwaway local database (no credentials needed)
 
@@ -131,6 +133,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Zeyad (with Claude) · Floating bottom tab bar (from Zeyad's reference video and spec): capsule above the safe area, filled icon + label on the active tab, spring pill (300/30) with cross-fading icons and labels, optimistic move on tap. Sticky action bars moved above it. Checked at phone size in English and Arabic: pill path sampled every frame (no step over 24px), interrupted taps turn around smoothly, the pill stays put through a language switch. Typecheck and `next build` pass. Reduced motion not checked live (the pane can't emulate it).
 
 - 2026-12-22 · Zeyad (with Claude) · New look and motion, inspired by a login-animation reel but in Digitiva's identity: an animated intro on app launch (hexagon assembles from its facets, name reveal, blue–green ribbons, logo flies into place), a new login (gradient header with node network and flowing waves that change on the code step), screens that arrive block by block, a loading outline, a springy nav pill, count-up totals on Home, brand accents on headers, a branded 404 and offline page. Checked at phone size in English and Arabic; typecheck and `next build` pass. Not checked: a real phone, and reduced motion (the browser pane can't emulate it; the CSS and the startup check cover it).
 

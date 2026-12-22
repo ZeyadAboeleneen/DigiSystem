@@ -98,7 +98,7 @@ export function MoneyRow({ href, title, sub, amount }: { href?: string; title: R
 export function MoneyBar({ t, m }: { t: Dict; m?: string }) {
   const q = m ? `?back=${encodeURIComponent(`/money?m=${m}`)}` : "";
   return (
-    <div className="sticky bottom-20 z-10 mt-6 grid grid-cols-2 gap-3 bg-navy/90 px-5 py-3 backdrop-blur">
+    <div className="sticky bottom-above-nav z-10 mt-6 grid grid-cols-2 gap-3 bg-navy/90 px-5 py-3 backdrop-blur">
       <Link href={`/money/payments/new${q}`} className="flex h-14 items-center justify-center rounded-2xl bg-green text-base font-bold text-navy">
         + {t.money.add.payment}
       </Link>
