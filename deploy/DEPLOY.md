@@ -58,6 +58,16 @@ then reload). If `nginx -t` fails, do not reload: fix or remove the new file onl
 4. **Test a restore once** (spec §9): `sh deploy/restore.sh <db_….dump> <storage_….tar.gz>`, then sign in and check Home.
 5. Keep a copy of `.env` somewhere else again (a password manager): it is not in the backups on purpose.
 
+## Importing the 2026 data (once, after the backups work)
+
+Copy `import-2026.json` privately into `/opt/digitiva-os/data/`, run `sh deploy/backup.sh`, then follow
+"Importing the 2026 data" in HANDOVER.md, with each command run like this:
+
+```sh
+docker compose -f deploy/docker-compose.yml --env-file .env run --rm -v "$PWD/data:/app/data:ro" migrate \
+  npm run import:history -- data/import-2026.json --by Rawan        # then again with --write, later with --close
+```
+
 ## 5. Check on the phone
 
 Sign in with the email code → accept Face ID on Home → sign out → sign in with Face ID. Turn on

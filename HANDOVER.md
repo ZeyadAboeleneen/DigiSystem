@@ -12,13 +12,13 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 
 ---
 
-## Where we are (2026-12-21)
+## Where we are (2026-12-22)
 
 | Phase | State |
 |---|---|
 | 0 — skeleton (Next.js, Prisma, login by email code, PWA, English/Arabic) | Done |
 | 1 — clients, engagements, servers, assets, renewals | Done |
-| 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done, except the 2026 data import |
+| 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done. The 2026 import is built and tested; it runs on the real database after deployment |
 | 3 — alerts and documents | Done and tested on a local database (2026-12-21). Push on the phone waits for deployment |
 | 4 — DIVO and price suggestions | Done; tools and price hints tested on a local database. **The chat itself not yet tried with a real API key** |
 | Passkeys (Face ID sign-in) | Built. Works only on `APP_URL`'s domain over HTTPS (or localhost); real Face ID test after deployment |
@@ -29,7 +29,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.2). This file is
 1. **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text. A blank is required unless it has a `?` after its key: `{{extra_terms?|شروط إضافية}}`.
 2. **Try DIVO with a real key:** put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
 3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
-4. **Import the 2026 data** from `Digitiva_2026_Data.xlsx` once its open questions are answered (spec §15). The file is **never** committed.
+4. **Import the 2026 data** once the real database exists: see "Importing the 2026 data" below. Its open questions are answered. The workbook and the file made from it are **never** committed.
 5. **Deployment, last:** the files are ready in `deploy/` (Dockerfile, Compose, nginx block, backup and restore scripts); follow [deploy/DEPLOY.md](deploy/DEPLOY.md). Still needs the subdomain and the SMTP sender. The Docker image itself has not been built yet (no Docker on the machine that wrote it): the first `docker compose … up --build` on the server is its first build, so read its output.
 
 ### Small known gaps (not blocking)
@@ -52,6 +52,20 @@ You need Node 22.12 or newer (this machine uses 22.14) and PostgreSQL (any recen
 4. `npm run dev`, open the app, log in with your partner email, and take the code from the terminal.
 
 Checks before pushing: `npm run typecheck`. Before a big push, also `npm run build`.
+
+## Importing the 2026 data
+
+`scripts/import-history.ts` reads `data/import-2026.json`, made from the workbook with the partners' answers applied. It holds real names and amounts, so `data/` is git-ignored: it is only on Rawan's machine and has to be copied to the server privately. Take a backup first.
+
+1. `npm run import:history -- data/import-2026.json --by Rawan` checks everything and writes nothing.
+2. The same with `--write` imports, in one transaction, and refuses to run twice.
+3. **Before closing, in the app:** enter what each partner already took (Money → Partners), dated in the month it was taken, and look over the rows. After closing, those months are locked.
+4. The same with `--close` closes the finished months in order, with the app's own close.
+5. Compare each wallet with its real balance and correct the difference. Most rows don't say where the money was received, so they sit in a wallet called "Company — account not recorded".
+
+On the server, commands run in the `migrate` image; see [deploy/DEPLOY.md](deploy/DEPLOY.md).
+
+Choices made in the file: rows have only a month, so they are dated the 1st (the note says so). Invitations with the same first name are separate clients. A payment only creates a job when it is clearly the full price of an invitation; other payments are on the client with no job, because the price isn't recorded.
 
 ## Phase 3 map (where things are)
 
@@ -104,6 +118,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Rawan (with Claude) · 2026 data import built (`scripts/import-history.ts`, `npm run import:history`). Rawan answered the workbook's questions: past months are recalculated and closed like any other. Tested on a throwaway database: every month matches the workbook's summary plus the confirmed corrections, the 12 closes match a hand calculation, a second import and an altered file are refused. Unfinished: the real run (needs the deployed database), and what each partner took after December 2025, which the workbook doesn't record.
 
 - 2026-12-22 · Rawan (with Claude) · Contract blanks can be optional (`{{key?|Label}}`); "additional terms" in the starter DigiSpace template now is. A database seeded before today keeps its old template text: add the `?` in Settings → Contract templates. Fixed: month close, alerts and passkeys showed the previous day for anything done just after midnight in Cairo (use `formatMoment` for timestamps, `formatDate` for business dates); the Treasury page now looks up its % by the Cairo day. Tested on a throwaway database, including that the Shares screen refuses a closed month.
 
