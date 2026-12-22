@@ -21,8 +21,13 @@ export function BottomNav({ labels }: { labels: NavLabels }) {
   return (
     <nav
       aria-label={labels.main}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-navy/90 pb-safe backdrop-blur-xl"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-navy/85 pb-safe backdrop-blur-xl"
     >
+      {/* A hairline of the brand gradient along the top edge. */}
+      <span
+        aria-hidden
+        className="absolute inset-x-0 -top-px h-px bg-linear-to-r from-transparent via-blue-tint/60 to-transparent"
+      />
       <ul className="mx-auto grid max-w-lg grid-cols-4">
         {tabs.map(({ key, href, icon: Icon }) => {
           const active = owner === key;
@@ -31,13 +36,13 @@ export function BottomNav({ labels }: { labels: NavLabels }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
+                className={`group flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
                   active ? "text-paper" : "text-muted"
                 }`}
               >
                 <span
-                  className={`grid h-8 w-14 place-items-center rounded-full transition-colors duration-300 ${
-                    active ? "bg-blue" : "bg-transparent"
+                  className={`grid h-8 w-14 place-items-center rounded-full transition-transform group-active:scale-90 ${
+                    active ? "nav-pill" : ""
                   }`}
                 >
                   <Icon size={20} strokeWidth={active ? 2.4 : 1.8} aria-hidden />

@@ -1,14 +1,19 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { getCurrentPartner } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { PasskeyLogin } from "@/components/passkey-buttons";
+import { Intro } from "@/components/intro";
+import { NodeNetwork, Waves } from "@/components/brand-art";
 import { LoginForm } from "./login-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getDict()).auth.title };
 }
+
+const at = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export default async function LoginPage() {
   if (await getCurrentPartner()) redirect("/");
@@ -17,20 +22,38 @@ export default async function LoginPage() {
   const pk = dict.passkeys;
 
   return (
-    <main className="dot-grid flex min-h-dvh flex-col items-center justify-center px-6 pt-safe pb-safe">
-      <div className="w-full max-w-sm">
-        <Image
-          src="/brand/logo-on-dark.webp"
-          alt="Digitiva"
-          width={480}
-          height={158}
-          priority
-          className="mx-auto mb-10 h-auto w-48"
-        />
-        <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-2xl shadow-black/30">
-          <h1 className="mb-1 text-xl font-bold">{t.welcome}</h1>
-          <p className="mb-6 text-sm text-muted">{t.intro}</p>
+    <main className="flex min-h-dvh flex-col">
+      <Intro />
+
+      {/* Header: the blue–green gradient field with the node network, ending in flowing waves. */}
+      <div className="login-hero relative shrink-0 overflow-hidden bg-linear-to-br from-navy via-blue to-green">
+        <div className="dot-grid absolute inset-0 opacity-60" aria-hidden />
+        <NodeNetwork className="absolute -end-10 top-10 w-[78%] max-w-md opacity-70" delay="calc(var(--intro-delay) + 0.2s)" />
+        <div className="relative mx-auto max-w-sm px-6 pt-safe">
+          <Image
+            src="/brand/logo-on-dark.webp"
+            alt="Digitiva"
+            width={480}
+            height={158}
+            priority
+            data-intro-target
+            className="mt-6 h-auto w-40"
+          />
+        </div>
+        <Waves className="absolute inset-x-0 -bottom-px h-28" />
+      </div>
+
+      <div className="relative mx-auto w-full max-w-sm flex-1 px-6 pb-safe">
+        <h1 className="rise text-3xl font-bold tracking-tight" style={at(0)}>
+          {t.welcome}
+        </h1>
+        <p className="rise mt-2 mb-7 text-sm text-muted" style={at(1)}>
+          {t.intro}
+        </p>
+        <div className="rise" style={at(2)}>
           <PasskeyLogin labels={{ signIn: pk.signIn, signingIn: pk.signingIn, or: pk.or, loginFailed: pk.loginFailed }} />
+        </div>
+        <div className="rise pb-10" style={at(3)}>
           <LoginForm t={t} />
         </div>
       </div>

@@ -25,8 +25,10 @@ export function PageHeader({
       )}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 dir="auto" className="truncate text-2xl font-bold rtl:text-right">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+          <h1 dir="auto" className="truncate text-2xl font-bold tracking-tight rtl:text-right">{title}</h1>
+          {/* Brand accent: blue leads into green. */}
+          <span aria-hidden className="mt-2 block h-1 w-8 rounded-full bg-linear-to-r from-blue-tint to-green-tint" />
+          {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -36,7 +38,11 @@ export function PageHeader({
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-[var(--radius-card)] border border-line bg-surface p-5 ${className}`}>{children}</section>
+    <section
+      className={`rounded-[var(--radius-card)] border border-line/80 bg-surface/90 p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] ${className}`}
+    >
+      {children}
+    </section>
   );
 }
 
@@ -64,7 +70,7 @@ export function PrimaryLink({ href, children }: { href: string; children: ReactN
   return (
     <Link
       href={href}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-green px-4 text-sm font-bold text-navy transition active:scale-[0.97]"
+      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-green px-4 text-sm font-bold text-navy shadow-[0_8px_22px_-10px_rgb(27_165_86/0.8)] transition active:scale-[0.97]"
     >
       {children}
     </Link>
@@ -72,7 +78,8 @@ export function PrimaryLink({ href, children }: { href: string; children: ReactN
 }
 
 export function SecondaryLink({ href, children, external = false }: { href: string; children: ReactNode; external?: boolean }) {
-  const cls = "flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-paper";
+  const cls =
+    "flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold text-paper transition active:scale-[0.97] active:bg-surface-2";
   // Files (PDFs) open in their own view, outside the app's router.
   if (external) {
     return (

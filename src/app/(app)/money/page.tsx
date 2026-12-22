@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeftRight, BarChart3, FileText, Landmark, Lock, Users, Wallet, Zap } from "lucide-react";
 import { Amount, DeletedNotice, MoneyBar, MoneyRow, MonthSwitcher } from "@/components/money";
-import { Badge, Card, Empty, Notice, SectionTitle } from "@/components/ui";
+import { Badge, Card, Empty, Notice, SectionTitle, PageHeader, PrimaryLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
@@ -48,13 +48,15 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <header className="flex items-center justify-between gap-3 px-5 pt-6 pb-4">
-        <h1 className="text-2xl font-bold">{mt.title}</h1>
-        <Link href="/money/quick-sale" className="flex h-11 items-center gap-2 rounded-full bg-green px-4 text-sm font-bold text-navy">
-          <Zap size={16} aria-hidden />
-          {mt.add.quickSale}
-        </Link>
-      </header>
+      <PageHeader
+        title={mt.title}
+        action={
+          <PrimaryLink href="/money/quick-sale">
+            <Zap size={16} aria-hidden />
+            {mt.add.quickSale}
+          </PrimaryLink>
+        }
+      />
 
       <div className="space-y-4 px-5">
         <MonthSwitcher m={m} href={(x) => `/money?m=${x}`} t={t} lang={lang} max={now} />

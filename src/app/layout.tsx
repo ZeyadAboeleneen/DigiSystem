@@ -38,12 +38,20 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// Runs before the first paint: the intro plays once per app session (and never for
+// anyone who asks for less motion), so later loads must hide it before it is drawn.
+const introCheck = `try{if(sessionStorage.getItem("dgv-intro")||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.dataset.intro="seen"}catch(e){}`;
+
 // English (LTR) is the primary language; Arabic (RTL) is chosen per device in Settings.
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { lang, dir } = await getI18n();
 
   return (
-    <html lang={lang} dir={dir} className={`${poppins.variable} ${cairo.variable}`}>
+    // suppressHydrationWarning: introCheck may add data-intro to <html> before React loads.
+    <html lang={lang} dir={dir} className={`${poppins.variable} ${cairo.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: introCheck }} />
+      </head>
       <body className="antialiased">
         {children}
         <ServiceWorker />

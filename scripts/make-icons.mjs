@@ -23,4 +23,9 @@ for (const [size, out] of [
 await sharp("public/brand/logo-on-dark.png").resize({ width: 480 }).webp({ quality: 86 }).toFile("public/brand/logo-on-dark.webp");
 await sharp("public/brand/logo-on-light.png").resize({ width: 480 }).webp({ quality: 86 }).toFile("public/brand/logo-on-light.webp");
 
+// The intro animates the mark and the name apart, so each gets its own cut of the dark lockup.
+// Mark: x 37–286, y 20–325 in logo-on-dark.png; the name: x 356–1033, y 98–324.
+await sharp("public/brand/logo-on-dark.png").extract({ left: 33, top: 16, width: 258, height: 314 }).webp({ quality: 92, alphaQuality: 100 }).toFile("public/brand/mark-on-dark.webp");
+await sharp("public/brand/logo-on-dark.png").extract({ left: 352, top: 94, width: 686, height: 235 }).webp({ quality: 90, alphaQuality: 100 }).toFile("public/brand/name-on-dark.webp");
+
 console.log("icons and logos written");

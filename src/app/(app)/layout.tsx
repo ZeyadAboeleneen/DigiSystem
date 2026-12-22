@@ -1,4 +1,5 @@
 import { BottomNav } from "@/components/bottom-nav";
+import { Intro } from "@/components/intro";
 import { requirePartner } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 
@@ -9,6 +10,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg pt-safe">
+      <div className="app-backdrop" aria-hidden />
+      <Intro />
       <main className="pb-28">{children}</main>
       <BottomNav labels={t.nav} />
     </div>

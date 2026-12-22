@@ -48,7 +48,7 @@ export function PasskeyLogin({ labels }: { labels: { signIn: string; signingIn: 
         type="button"
         onClick={signIn}
         disabled={pending}
-        className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-blue/60 bg-blue/15 text-base font-bold disabled:opacity-60"
+        className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-blue/60 bg-blue/15 text-base font-bold transition active:scale-[0.98] disabled:opacity-60"
       >
         <ScanFace size={22} aria-hidden />
         {pending ? labels.signingIn : labels.signIn}
@@ -58,7 +58,9 @@ export function PasskeyLogin({ labels }: { labels: { signIn: string; signingIn: 
           {labels.loginFailed}
         </p>
       )}
-      <p className="text-center text-xs text-muted">{labels.or}</p>
+      <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-linear-to-r before:from-transparent before:to-line after:h-px after:flex-1 after:bg-linear-to-l after:from-transparent after:to-line">
+        {labels.or}
+      </p>
     </div>
   );
 }

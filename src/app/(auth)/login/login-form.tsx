@@ -1,15 +1,26 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Dict } from "@/i18n/en";
 import { checkCode, sendCode, type LoginState } from "./actions";
 
 const initial: LoginState = { step: "email", email: "" };
 
 const inputClass =
-  "w-full rounded-2xl border border-line bg-surface-2 px-4 text-paper placeholder:text-muted/50 focus:border-blue-tint focus:outline-none";
+  "w-full rounded-2xl border border-line bg-surface/80 px-4 text-paper transition placeholder:text-muted/50 focus:border-blue-tint focus:bg-surface-2 focus:shadow-[0_0_0_4px_rgb(17_162_235/0.15)] focus:outline-none";
 const buttonClass =
-  "h-14 w-full rounded-2xl bg-green text-base font-bold text-navy transition active:scale-[0.98] disabled:opacity-60";
+  "group flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-green text-base font-bold text-navy shadow-[0_10px_28px_-12px_rgb(27_165_86/0.8)] transition active:scale-[0.98] disabled:opacity-60";
+
+/** The arrow points forward in either language and nudges on press. */
+function Forward() {
+  return (
+    <>
+      <ArrowRight size={18} aria-hidden className="transition-transform group-active:translate-x-1 rtl:hidden" />
+      <ArrowLeft size={18} aria-hidden className="transition-transform group-active:-translate-x-1 ltr:hidden" />
+    </>
+  );
+}
 
 export function LoginForm({ t }: { t: Dict["auth"] }) {
   const [sendState, sendAction, sending] = useActionState(sendCode, initial);
@@ -49,6 +60,7 @@ export function LoginForm({ t }: { t: Dict["auth"] }) {
       </div>
       <button type="submit" disabled={sending} className={buttonClass}>
         {sending ? t.sending : t.sendCode}
+        {!sending && <Forward />}
       </button>
     </form>
   );
@@ -58,8 +70,16 @@ function CodeStep({ email, t }: { email: string; t: Dict["auth"] }) {
   const [state, action, checking] = useActionState(checkCode, { step: "code", email });
   const [before, after] = t.codeHint.split("{email}");
 
+  // The header changes shape for this step (globals.css, "Login").
+  useEffect(() => {
+    document.documentElement.dataset.loginStep = "code";
+    return () => {
+      delete document.documentElement.dataset.loginStep;
+    };
+  }, []);
+
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form action={action} className="rise space-y-4" noValidate>
       <div className="space-y-2">
         <label htmlFor="code" className="block text-sm font-semibold">
           {t.code}
@@ -94,6 +114,7 @@ function CodeStep({ email, t }: { email: string; t: Dict["auth"] }) {
       </div>
       <button type="submit" disabled={checking} className={buttonClass}>
         {checking ? t.checking : t.enter}
+        {!checking && <Forward />}
       </button>
       <button
         type="button"

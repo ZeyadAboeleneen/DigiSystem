@@ -95,7 +95,8 @@ export default async function ClientPage({
       <Card>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold">{client.name}</h1>
+            <h1 dir="auto" className="text-2xl font-bold tracking-tight rtl:text-right">{client.name}</h1>
+            <span aria-hidden className="mt-2 mb-1 block h-1 w-8 rounded-full bg-linear-to-r from-blue-tint to-green-tint" />
             {client.company && <p className="text-sm text-muted">{client.company}</p>}
             {client.firstWorkAt && (
               <p className="mt-1 text-xs text-muted">{fmt(t.clients.since, { date: formatDate(client.firstWorkAt, lang) })}</p>
