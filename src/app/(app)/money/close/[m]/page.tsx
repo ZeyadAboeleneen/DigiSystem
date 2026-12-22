@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
 import { Amount } from "@/components/money";
@@ -6,7 +7,7 @@ import { Badge, Card, Notice, PageHeader, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoment, formatMonth, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
-import { currentMonth, isMonthKey, planClose } from "@/lib/money";
+import { currentMonth, isMonthKey, isSplitMode, planClose } from "@/lib/money";
 import { closeMonth, reopenMonth } from "@/lib/money-actions";
 import { ConfirmClose, ReopenForm } from "./close-forms";
 
@@ -23,7 +24,7 @@ export default async function ClosePage({
   searchParams,
 }: {
   params: Promise<{ m: string }>;
-  searchParams: Promise<{ pct?: string; cover?: string; neg?: string; done?: string }>;
+  searchParams: Promise<{ split?: string; pct?: string; cover?: string; neg?: string; done?: string }>;
 }) {
   const { m } = await params;
   if (!isMonthKey(m) || m > currentMonth()) notFound();
@@ -34,6 +35,7 @@ export default async function ClosePage({
 
   const pct = sp.pct !== undefined && sp.pct !== "" ? Number(sp.pct) : undefined;
   const plan = await planClose(m, {
+    split: isSplitMode(sp.split) ? sp.split : undefined,
     pct: pct !== undefined && Number.isFinite(pct) ? pct : undefined,
     coverPartnerId: sp.cover || null,
     allowNegativeTreasury: sp.neg === "on",
@@ -74,6 +76,31 @@ export default async function ClosePage({
           </dl>
         </Card>
 
+        <Card>
+          <SectionTitle>{ct.split}</SectionTitle>
+          {plan.locked ? (
+            <p className="text-sm">{ct.splitMode[plan.split]}</p>
+          ) : (
+            <>
+              <nav aria-label={ct.split} className="grid gap-2 sm:grid-cols-2">
+                {(["before", "after"] as const).map((s) => (
+                  <Link
+                    key={s}
+                    href={`?${new URLSearchParams({ split: s, ...(sp.pct ? { pct: sp.pct } : {}) })}`}
+                    replace
+                    scroll={false}
+                    aria-current={plan.split === s ? "true" : undefined}
+                    className={`flex min-h-12 items-center justify-center rounded-2xl border px-4 py-2 text-center text-sm font-bold ${plan.split === s ? "border-blue-tint bg-blue text-white" : "border-line bg-surface-2"}`}
+                  >
+                    {ct.splitMode[s]}
+                  </Link>
+                ))}
+              </nav>
+              <p className="mt-2 text-xs text-muted">{ct.splitHint[plan.split]}</p>
+            </>
+          )}
+        </Card>
+
         {plan.repayments.length > 0 && (
           <Card>
             <SectionTitle>{ct.repay}</SectionTitle>
@@ -85,10 +112,16 @@ export default async function ClosePage({
           </Card>
         )}
 
-        {plan.deficit === 0 ? (
+        {(plan.split === "after" || plan.deficit === 0) && (
           <Card>
             <dl className="divide-y divide-line text-sm">
-              <div className={row}><dt className="text-muted">{ct.treasuryCut} ({plan.pct}%)</dt><dd className="font-bold">{money(plan.treasuryCut + plan.leftover)}</dd></div>
+              <div className={row}><dt className="text-muted">{plan.split === "after" ? ct.companyShare : ct.treasuryCut} ({plan.pct}%)</dt><dd className="font-bold">{money(plan.companyShare)}</dd></div>
+              {plan.split === "after" && (
+                <>
+                  <div className={row}><dt className="text-muted">{ct.expensesOut}</dt><dd className="font-bold">{money(-plan.expenses)}</dd></div>
+                  <div className={row}><dt className="text-muted">{ct.companyKeeps}</dt><dd className="font-bold">{money(plan.companyShare - plan.expenses)}</dd></div>
+                </>
+              )}
               <div className={row}><dt className="text-muted">{ct.distributable}</dt><dd className="font-bold">{money(plan.distributable)}</dd></div>
             </dl>
             <table className="mt-3 w-full text-sm">
@@ -113,9 +146,10 @@ export default async function ClosePage({
             </table>
             {plan.leftover > 0 && <p className="mt-2 text-xs text-muted">{ct.leftover}</p>}
           </Card>
-        ) : (
+        )}
+        {plan.deficit > 0 && (
           <Card>
-            <p className="font-bold text-danger">{fmt(ct.deficit, { amount: formatMoney(plan.deficit / 100, "EGP", lang) })}</p>
+            <p className="font-bold text-danger">{fmt(plan.split === "after" ? ct.shareShort : ct.deficit, { amount: formatMoney(plan.deficit / 100, "EGP", lang) })}</p>
             <dl className="mt-2 divide-y divide-line text-sm">
               <div className={row}><dt className="text-muted">{t.money.treasury.balance}</dt><dd>{money(plan.treasury)}</dd></div>
               <div className={row}><dt className="text-muted">{ct.treasuryCovers}</dt><dd className="font-bold">{money(plan.treasuryCover)}</dd></div>
@@ -127,6 +161,7 @@ export default async function ClosePage({
         {!plan.locked && (
           <Card>
             <form method="get" className="space-y-4">
+              <input type="hidden" name="split" value={plan.split} />
               <div>
                 <label htmlFor="pct" className="mb-1.5 block text-sm font-semibold">{ct.pct}</label>
                 <p className="mb-1.5 text-xs text-muted">{fmt(ct.pctHint, { pct: plan.defaultPct })}</p>
@@ -193,6 +228,7 @@ export default async function ClosePage({
             <ConfirmClose
               action={closeMonth.bind(null, m)}
               hidden={{
+                split: plan.split,
                 pct: String(plan.pct),
                 coverPartnerId: plan.coverPartnerId ?? "",
                 ...(sp.neg === "on" ? { allowNegativeTreasury: "on" } : {}),

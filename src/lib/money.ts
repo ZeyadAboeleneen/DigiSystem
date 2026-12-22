@@ -253,7 +253,24 @@ async function outstandingCompanyLoans() {
   return loans.filter((l) => l.left > 0);
 }
 
+/**
+ * When the month's expenses are taken off (spec v1.3, §6.2), chosen at each close:
+ *  before: off the revenue first; the treasury % and the partners' shares are cut from what is left.
+ *  after:  the whole revenue is split first; the expenses then come out of the company's share.
+ */
+export type SplitMode = "before" | "after";
+export const isSplitMode = (v: unknown): v is SplitMode => v === "before" || v === "after";
+
+/** Starts from what this month used last time, else what the latest closed month used, else "before". */
+async function defaultSplit(existing: { snapshot: unknown } | null): Promise<SplitMode> {
+  const from = existing ?? (await db.monthClose.findFirst({ where: { reopenedAt: null }, orderBy: { month: "desc" }, select: { snapshot: true } }));
+  const split = (from?.snapshot as { split?: unknown } | null)?.split;
+  return isSplitMode(split) ? split : "before";
+}
+
 export type CloseOptions = {
+  /** Take expenses off before or after the split. */
+  split?: SplitMode;
   /** Treasury % override for this month (0–100). */
   pct?: number;
   /** Who lends the part of a deficit the treasury cannot cover. */
@@ -280,20 +297,24 @@ export async function planClose(m: string, opts: CloseOptions = {}) {
   ]);
 
   const pct = opts.pct !== undefined && opts.pct >= 0 && opts.pct <= 100 ? opts.pct : defaultPct;
-  let net = figures.net;
+  const split = opts.split ?? (await defaultSplit(existing));
+  // What the treasury % and the shares are cut from.
+  let net = split === "after" ? figures.revenue : figures.net;
 
-  // Step 4: repay partners' loans to the company first, oldest first.
+  // Step 4: repay partners' loans to the company first, oldest first. Returns what is left.
   const repayments: { partnerId: string; amount: number }[] = [];
-  if (net > 0) {
+  const repayFrom = (available: number) => {
     for (const l of loans) {
-      if (net <= 0) break;
-      const amt = Math.min(net, l.left);
+      if (available <= 0) break;
+      const amt = Math.min(available, l.left);
       const row = repayments.find((r) => r.partnerId === l.partnerId);
       if (row) row.amount += amt;
       else repayments.push({ partnerId: l.partnerId, amount: amt });
-      net -= amt;
+      available -= amt;
     }
-  }
+    return available;
+  };
+  if (split === "before") net = repayFrom(net);
 
   let treasuryCut = 0;
   let distributable = 0;
@@ -317,9 +338,17 @@ export async function planClose(m: string, opts: CloseOptions = {}) {
       shares.push({ partnerId: w.id, name: w.name, weight: w.weight, share, deduction: Math.min(share, owes) });
     }
     leftover = distributable - given;
-  } else {
-    // Step 6 / §6.3: the treasury covers the deficit up to its balance; a partner lends the rest.
-    deficit = -net;
+  }
+  // The company's share of the month, and the part of the expenses it pays itself ("after" only).
+  const companyShare = treasuryCut + leftover;
+  const expensesFromShare = split === "after" ? Math.min(figures.expenses, companyShare) : 0;
+  // What the month adds to the treasury once its own costs (and loans it owes) are out.
+  const treasuryGain = split === "after" ? repayFrom(companyShare - expensesFromShare) : companyShare;
+
+  // Step 6 / §6.3: the treasury covers what is short up to its balance; a partner lends the rest.
+  // "before": the month lost money. "after": the expenses are more than the company's share.
+  deficit = split === "after" ? figures.expenses - expensesFromShare : Math.max(0, -net);
+  if (deficit > 0) {
     treasuryCover = opts.allowNegativeTreasury ? deficit : Math.min(deficit, Math.max(0, treasury));
     partnerCover = deficit - treasuryCover;
   }
@@ -355,6 +384,10 @@ export async function planClose(m: string, opts: CloseOptions = {}) {
     defaultPct,
     repayments,
     netAfterRepay: net,
+    split,
+    companyShare,
+    expensesFromShare,
+    treasuryGain,
     treasuryCut,
     distributable,
     leftover,
@@ -371,7 +404,14 @@ export async function planClose(m: string, opts: CloseOptions = {}) {
     gate,
     canConfirm: gate.ok && !locked && !needsCover,
     ...(saved && {
-      ...pick(saved, ["revenue", "expenses", "feeEgp", "treasuryPurchases", "net", "repayments", "pct", "treasuryCut", "leftover", "distributable", "shares", "deficit", "treasuryCover", "partnerCover", "coverPartnerId"]),
+      ...pick(saved, ["revenue", "expenses", "feeEgp", "treasuryPurchases", "net", "repayments", "pct", "treasuryCut", "leftover", "distributable", "split", "companyShare", "expensesFromShare", "treasuryGain", "shares", "deficit", "treasuryCover", "partnerCover", "coverPartnerId"]),
+      // Closes made before the choice existed took expenses off first.
+      ...(saved.split === undefined && {
+        split: "before" as const,
+        companyShare: (saved.treasuryCut ?? 0) + (saved.leftover ?? 0),
+        expensesFromShare: 0,
+        treasuryGain: (saved.treasuryCut ?? 0) + (saved.leftover ?? 0),
+      }),
       ...(saved.treasuryBefore !== undefined && { treasury: saved.treasuryBefore }),
     }),
   };
@@ -389,6 +429,10 @@ type SavedClose = {
   treasuryCut: number;
   leftover: number;
   distributable: number;
+  split: SplitMode;
+  companyShare: number;
+  expensesFromShare: number;
+  treasuryGain: number;
   shares: { partnerId: string; name: string; weight: number; share: number; deduction: number }[];
   deficit: number;
   treasuryBefore: number;
@@ -432,7 +476,7 @@ export async function confirmClose(m: string, opts: CloseOptions, partnerId: str
       expensesEgp: dec(plan.expenses),
       netEgp: dec(plan.net),
       treasuryPct: plan.pct.toFixed(2),
-      treasuryCutEgp: dec(plan.treasuryCut + plan.leftover),
+      treasuryCutEgp: dec(plan.treasuryGain),
       deficitEgp: dec(plan.deficit),
       distributableEgp: dec(plan.distributable),
       closedBy: partnerId,
@@ -451,6 +495,10 @@ export async function confirmClose(m: string, opts: CloseOptions, partnerId: str
       treasuryCut: plan.treasuryCut,
       leftover: plan.leftover,
       distributable: plan.distributable,
+      split: plan.split,
+      companyShare: plan.companyShare,
+      expensesFromShare: plan.expensesFromShare,
+      treasuryGain: plan.treasuryGain,
       shares: plan.shares,
       deficit: plan.deficit,
       treasuryBefore: plan.treasury,
@@ -483,7 +531,7 @@ export async function confirmClose(m: string, opts: CloseOptions, partnerId: str
       tx.partnerLedger.create({
         data: { partnerId: pid, kind, amountEgp: dec(amount), occurredOn: day, monthCloseId: close.id, note, createdBy: partnerId },
       });
-    const move = (kind: "cut" | "deficit_cover" | "loan_repaid", amount: number, pid?: string) =>
+    const move = (kind: "cut" | "expenses" | "deficit_cover" | "loan_repaid", amount: number, pid?: string) =>
       amount !== 0 &&
       tx.treasuryMove.create({
         data: { kind, amountEgp: dec(amount), occurredOn: day, partnerId: pid, monthCloseId: close.id, note, createdBy: partnerId },
@@ -491,15 +539,19 @@ export async function confirmClose(m: string, opts: CloseOptions, partnerId: str
 
     // Repaid loans return to the lender's balance (owed to them again).
     for (const r of plan.repayments) await ledger(r.partnerId, "loan_to_company_repaid", r.amount);
-    if (plan.deficit === 0) {
-      await move("cut", plan.treasuryCut + plan.leftover);
+    // The company's share comes in, then the month's expenses go out of it: the two rows add up to treasuryGain.
+    // (Loans repaid out of the share are already taken off the "cut" row.)
+    await move("cut", plan.treasuryGain + plan.expensesFromShare);
+    await move("expenses", -plan.expensesFromShare);
+    if (plan.split === "after" || plan.deficit === 0) {
       for (const s of plan.shares) {
         await ledger(s.partnerId, "share", s.share);
         // The deduction moves part of the share back to the treasury: the loan shrinks by the same amount.
         await ledger(s.partnerId, "treasury_loan_deducted", -s.deduction);
         await move("loan_repaid", s.deduction, s.partnerId);
       }
-    } else {
+    }
+    if (plan.deficit > 0) {
       await move("deficit_cover", -plan.treasuryCover);
       // The lender's money absorbs the rest of the loss now and is repaid first at the next profit.
       if (plan.partnerCover > 0 && plan.coverPartnerId) await ledger(plan.coverPartnerId, "loan_to_company", -plan.partnerCover);

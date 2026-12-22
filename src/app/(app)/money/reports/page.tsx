@@ -57,6 +57,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   // Closed months only: shares and the treasury cut exist once a month is closed.
   const cut = closes.reduce((s, c) => s + pi(c.treasuryCutEgp), 0);
+  const shortfall = closes.reduce((s, c) => s + pi(c.deficitEgp), 0);
   const distributable = closes.reduce((s, c) => s + pi(c.distributableEgp), 0);
   const perPartner = new Map<string, number>();
   for (const c of closes) for (const l of c.ledger) perPartner.set(l.partner.name, (perPartner.get(l.partner.name) ?? 0) + pi(l.amountEgp));
@@ -140,6 +141,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <dl className="divide-y divide-line text-sm">
             <div className={line}><dt className="text-muted">{rt.treasuryCut}</dt><dd className="font-bold"><Amount p={cut} lang={lang} /></dd></div>
             <div className={line}><dt className="text-muted">{rt.distributable}</dt><dd className="font-bold"><Amount p={distributable} lang={lang} /></dd></div>
+            {shortfall > 0 && <div className={line}><dt className="text-muted">{rt.shortfall}</dt><dd className="font-bold"><Amount p={-shortfall} lang={lang} tone /></dd></div>}
             {[...perPartner.entries()].map(([name, amount]) => (
               <div key={name} className={line}><dt>{name}</dt><dd><Amount p={amount} lang={lang} /></dd></div>
             ))}

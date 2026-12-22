@@ -13,6 +13,7 @@ import {
   confirmClose,
   dec,
   isLocked,
+  isSplitMode,
   monthOf,
   monthRange,
   pi,
@@ -536,9 +537,11 @@ export async function saveFxRate(_prev: FormState, data: FormData): Promise<Form
 export type CloseFormState = { error?: string };
 
 function closeOptions(data: FormData) {
+  const split = data.get("split");
   const pctRaw = data.get("pct")?.toString().trim();
   const pct = pctRaw ? Number(pctRaw) : undefined;
   return {
+    split: isSplitMode(split) ? split : undefined,
     pct: pct !== undefined && Number.isFinite(pct) ? pct : undefined,
     coverPartnerId: data.get("coverPartnerId")?.toString() || null,
     allowNegativeTreasury: data.get("allowNegativeTreasury") === "on",

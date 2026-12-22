@@ -111,6 +111,7 @@ enum LedgerKind {
 enum TreasuryMoveKind {
   opening
   cut
+  expenses // the month's expenses, when they come out of the company's share
   deficit_cover
   purchase
   loan_out

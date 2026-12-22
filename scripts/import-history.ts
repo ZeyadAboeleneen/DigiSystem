@@ -39,6 +39,8 @@ const Plan = z.strictObject({
   payouts: z.array(z.strictObject({ partner: z.string(), wallet: z.string(), amount, on: day, note })),
   expected: z.record(z.string(), z.strictObject({ revenue: z.number(), expenses: z.number(), treasury: z.number() })), // per month, worked out separately
   // The partners had already settled everything before this day (the 1st of the first month run in the app).
+  // How the partners split those months (see SplitMode). "after" may leave the treasury below zero until settle() corrects it.
+  split: z.enum(["before", "after"]),
   settledBefore: day.refine((d) => d.endsWith("-01"), "must be the 1st of a month"),
 });
 
@@ -179,7 +181,7 @@ async function closeAll(months: string[], me: string, plan: z.infer<typeof Plan>
       console.log(`${m}  already closed`);
       continue;
     }
-    const r = await confirmClose(m, {}, me);
+    const r = await confirmClose(m, { split: plan.split, allowNegativeTreasury: plan.split === "after" }, me);
     if (!r.ok) die(`${m} cannot be closed: ${r.plan.gate.ok ? "its loss needs a partner to cover it, close it in the app" : r.plan.gate.reason}`);
     console.log(`${m}  net ${money(r.plan.net).padStart(10)}  treasury ${money(r.plan.treasuryCut + r.plan.leftover).padStart(9)}  each: ${r.plan.shares.map((s) => `${s.name} ${money(s.share)}`).join(", ")}`);
   }

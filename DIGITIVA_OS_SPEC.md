@@ -1,4 +1,4 @@
-# Digitiva OS — Complete Build Brief (v1.2)
+# Digitiva OS — Complete Build Brief (v1.3)
 
 > **How to use this document.** This is the full specification for an internal operations app for Digitiva. Build it phase by phase, in the order given in section 12. Do not add features outside this document without asking. Where this document says "configurable", store the value in the database, never hard-code it. Where it says "never invent", the system must show an empty or "not enough data" state instead of a guess.
 
@@ -20,6 +20,10 @@
 - **Hosting.** Docker Compose behind the server's existing nginx. No Caddy, and no integration with the removed Digitiva Panel (§10).
 - **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
 - **Language (decided 2026-12-21, after v1.1).** English is the main language and Arabic the second; each partner switches in Settings. Quick sale moves to Phase 2, because it records a payment into a wallet (§1, §12).
+
+### Changes in v1.3 (decided 2026-12-22)
+
+- **Expenses before or after the split.** Each close asks whether the month's expenses come off the revenue before the split, or out of the company's share after it (§6.2). The choice starts from the last closed month's.
 
 ### Changes in v1.2 (decided while building Phase 2, 2026-12-21)
 
@@ -147,6 +151,7 @@ Renewal fields: name, vendor, client (nullable), asset (nullable), engagement (n
 - The treasury percentage is set per month. The default is 10%, it is changeable, and it may be 0. It is stored effective-dated, and the close screen lets you override it for that month.
 - The treasury balance is built from `treasury_moves`:
   - `cut` (+) — from the month close
+  - `expenses` (−) — the month's expenses, when they are taken off after the split (§6.2)
   - `deficit_cover` (−)
   - `purchase` (−) — an expense charged to the treasury
   - `loan_out` (−) — to a partner
@@ -285,12 +290,17 @@ Run on the last day of month M, or any time after. All amounts are in EGP and co
 8. Confirming writes `month_closes` with a full snapshot, the treasury moves and the ledger rows, and **locks M**. Locked means no payment or expense dated in M can be created, edited or deleted.
 9. **Reopen** needs a reason and reverses that close's rows (as new reversing rows, dated the month's last day). Only the latest closed month can be reopened. Closing it again updates the same close and keeps the earlier close in its history.
 
+**Expenses before or after the split.** Chosen on the close screen for each month. It starts from the latest closed month's choice (`before` when there is none) and is saved in the close's snapshot.
+
+- `before`: the steps above.
+- `after`: `treasury_pct` and the shares are cut from the whole `revenue`. The company's share (the cut plus leftover piasters) then pays the month's `expenses`. If something is left, outstanding `loan_to_company` is repaid from it, and the rest stays in the treasury. If the expenses are more than the company's share, the difference is a deficit covered per §6.3; the partners' shares are not reduced.
+
 Transfer fees count as `expenses` of the month the transfer was made in.
 
 **Order.** Month M can be closed only after it has ended, and only when every earlier month with a payment or expense is closed. A closed month's screen shows the figures saved by its close.
 
 ### 6.3 Deficits and loans
-- **Deficit (net < 0).** The treasury covers it (`deficit_cover`) up to its balance. Whatever remains, the close screen requires one or more partners to cover as `loan_to_company`. The close cannot be confirmed until the deficit is fully covered.
+- **Deficit (net < 0, or, when expenses come after the split, expenses above the company's share).** The treasury covers it (`deficit_cover`) up to its balance. Whatever remains, the close screen requires one or more partners to cover as `loan_to_company`. The close cannot be confirmed until the deficit is fully covered.
 - **Treasury loan to a partner.** This is a payout from a wallet plus a `loan_out` treasury move linked to it. It is deducted automatically at every following close until fully repaid (§6.2 step 5): the deduction is a `treasury_loan_deducted` ledger row and a `loan_repaid` treasury move of the same amount.
 
 ### 6.4 Cash on hand (home screen)
