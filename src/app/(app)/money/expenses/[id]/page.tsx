@@ -16,7 +16,7 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
   if (!e || e.deletedAt) notFound();
   const back = `/money?m=${monthOf(e.paidAt)}`;
   const [categories, sources, cycles, servers, locked] = await Promise.all([
-    categoryOptions(t, e.category),
+    categoryOptions(lang, e.category),
     sourceOptions(t),
     cycleOptions(lang, e.renewalCycleId),
     serverOptions(),

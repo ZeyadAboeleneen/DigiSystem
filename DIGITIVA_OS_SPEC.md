@@ -492,20 +492,20 @@ Each notification is created once per item per cycle (unique key), so there are 
 - The DIVO page with its read-only tool layer, and price suggestions from history.
 - **Done when:** "معانا كام" and "إيه اللي بيتجدد الشهر الجاي" are answered correctly from live data, and a new engagement shows a price range only when 3 comparables exist.
 
-### After v1 (proposed 2026-12-22, not started)
+### After v1 (proposed 2026-12-22)
 
 These can be started in any order, at any time after v1. The questions in each are answered by the partners before building it.
 
-**Phase 5 — expense categories**
+**Phase 5 — expense categories** (built 2026-12-23)
 - A Settings screen to add, rename and hide categories (§4.7). A category that is in use is hidden, never deleted, so old expenses keep theirs.
 - **Done when:** a new category can be used on an expense straight away, and past reports do not change.
 
-**Phase 6 — WhatsApp messages**
+**Phase 6 — WhatsApp messages** (built 2026-12-23)
 - A button on a renewal and on an unpaid invoice that opens WhatsApp with the client's number and a ready message: the item, the amount and the date. The partner reads it and presses send; the app never sends by itself.
 - The wording is edited in Settings, in Arabic and English.
 - **Done when:** a reminder for a real renewal and one for a late payment open in WhatsApp with the correct details.
 
-**Phase 7 — monthly partner report**
+**Phase 7 — monthly partner report** (built 2026-12-23)
 - A PDF for a closed month: revenue, expenses, treasury, and the partner's own share, payouts and balance. Partner accounts stay private (§4.10), so each partner can only produce their own.
 - **Done when:** the PDF's figures match the month close and the partner's account to the piaster.
 

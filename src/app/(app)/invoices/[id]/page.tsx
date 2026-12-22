@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Ban, FileText, Pencil, Plus, RotateCcw } from "lucide-react";
 import { Amount, MoneyRow } from "@/components/money";
+import { WhatsappCard } from "@/components/whatsapp-card";
 import { Badge, Card, Empty, Notice, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
 import { setInvoiceVoid } from "@/lib/doc-actions";
@@ -11,6 +12,7 @@ import { daysFromToday, fmt, formatDate, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 import { invoicePaid } from "@/lib/invoices";
 import { latestFx, pi } from "@/lib/money";
+import { whatsappLinks } from "@/lib/whatsapp";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const inv = await db.invoice.findUnique({ where: { id: (await params).id }, select: { number: true } }).catch(() => null);
@@ -33,7 +35,7 @@ export default async function InvoicePage({
       .findUnique({
         where: { id },
         include: {
-          client: { select: { id: true, name: true } },
+          client: { select: { id: true, name: true, phone: true } },
           engagement: { select: { title: true } },
           renewalCycle: { include: { renewal: { select: { name: true } } } },
           lines: { orderBy: { createdAt: "asc" } },
@@ -52,6 +54,9 @@ export default async function InvoicePage({
   const overdue = inv.status === "issued" && daysFromToday(inv.dueAt) < 0;
   const editable = !voided && inv.payments.length === 0;
   const back = encodeURIComponent(`/invoices/${id}`);
+
+  const remind = inv.status === "issued" && left > 0;
+  const wa = remind ? await whatsappLinks("invoice", inv.client.phone, { client: inv.client.name, item: inv.number, amount: left / 100, currency: inv.currency, date: inv.dueAt }) : null;
 
   return (
     <>
@@ -126,6 +131,8 @@ export default async function InvoicePage({
             )}
           </div>
         </Card>
+
+        {remind && <WhatsappCard links={wa} clientId={inv.client.id} t={t} />}
 
         <Card>
           <SectionTitle>{i.fields.lines}</SectionTitle>

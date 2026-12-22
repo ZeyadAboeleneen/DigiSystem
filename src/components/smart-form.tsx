@@ -19,6 +19,8 @@ export type FieldDef = {
   placeholder?: string;
   defaultValue?: string;
   ltr?: boolean;
+  /** Fixes the direction of text that is always in one language. */
+  dir?: "rtl" | "ltr";
   /** Show this field only when another field has (or lacks) a value. */
   showWhen?: { field: string; is?: string; not?: string };
   /** Two fields with half: true sit side by side. */
@@ -130,7 +132,7 @@ export function SmartForm({
             defaultValue: valueOf(f),
             "aria-invalid": Boolean(error),
             "aria-describedby": describedBy,
-            dir: f.ltr ? ("ltr" as const) : undefined,
+            dir: f.ltr ? ("ltr" as const) : f.dir,
           };
 
           const note = insight?.after === f.name ? insight.items[insight.watch.map((w) => watched[w] ?? "").join("|")] : null;

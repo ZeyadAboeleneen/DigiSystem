@@ -24,7 +24,8 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 | Passkeys (Face ID sign-in) | Built. Works only on `APP_URL`'s domain over HTTPS (or localhost); real Face ID test after deployment |
 | Look and motion (animated intro, new login, polish across the app) | Done 2026-12-22 and checked in the browser at phone size, English and Arabic. Not yet seen on a real phone |
 | Deployment to the server | Not done. Step 4 below, once steps 1 to 3 are finished |
-| 5 to 9 — ideas for after v1 | Written down, not started (see "New phases" below) |
+| 5, 6, 7 — expense categories, WhatsApp messages, monthly partner report | Done 2026-12-23, tested on a throwaway database |
+| 8, 9 — possible clients, client link | Not started: the partners answer their questions first (see "New phases" below) |
 
 ### Next steps: Rawan finishes these, in order
 
@@ -42,15 +43,15 @@ When all seven are done, v1 is finished.
 
 ### New phases, for after v1
 
-Proposed 2026-12-22, **not started**. Start any of them whenever the partners want; they don't depend on each other. What each one covers and when it counts as done: [spec §12](DIGITIVA_OS_SPEC.md), "After v1".
+Proposed 2026-12-22; 5 to 7 are done. Start any of them whenever the partners want; they don't depend on each other. What each one covers and when it counts as done: [spec §12](DIGITIVA_OS_SPEC.md), "After v1".
 
 | Phase | What | State |
 |---|---|---|
-| 5 — expense categories | A screen in Settings to add, rename and hide expense categories | Not started |
-| 6 — WhatsApp messages | A ready message to the client before a renewal, or when a payment is late | Not started |
-| 7 — monthly partner report | A PDF of each closed month for each partner, with only their own account | Not started |
-| 8 — possible clients | Follow someone from the first price offer to the signed deal | Not started |
-| 9 — client link | A private link where a client sees their invoices and renewals | Not started |
+| 5 — expense categories | A screen in Settings to add, rename and hide expense categories | Done 2026-12-23 |
+| 6 — WhatsApp messages | A ready message to the client before a renewal, or when a payment is late | Done 2026-12-23. Opening it in the real WhatsApp on a phone not tried yet |
+| 7 — monthly partner report | A PDF of each closed month for each partner, with only their own account | Done 2026-12-23 |
+| 8 — possible clients | Follow someone from the first price offer to the signed deal | Waiting for an answer: which steps do the partners really go through? |
+| 9 — client link | A private link where a client sees their invoices and renewals | Waiting for answers: does the link expire, and what may a client see? |
 
 ### Sign-in emails
 
@@ -58,7 +59,6 @@ Each partner changes their own in Settings → Change my email (a code goes to t
 
 ### Small known gaps (not blocking)
 
-- Expense categories have no edit screen yet; the spec lists them under Settings (§7). They come from `prisma/seed.ts`. This is Phase 5.
 - In the partner history, reversal rows from a reopen made before 2026-12-21 are dated the 1st of the month. New ones are dated the month's last day. This only affects old local test data.
 
 ---
@@ -112,6 +112,12 @@ Choices made in the file: rows have only a month, so they are dated the 1st (the
 - DIVO: tools in `src/lib/divo-tools.ts` (read-only: cash, month, renewals due, who owes, find client, servers, price suggestion). The loop is `src/lib/divo.ts` (server action, `claude-opus-5-5` or `DIVO_MODEL`, server-side refusal fallback on, max 8 tool rounds). The page is `src/components/divo-chat.tsx`; faces are in `public/divo/` (from the DIVO folder's `web/`). The reply starts with a `[[mood:...]]` tag that picks the face and is removed before showing.
 - History between questions is sent as plain text only (no thinking blocks), kept in the browser tab's sessionStorage, last 20 turns.
 
+## Phases 5 to 7 map
+
+- **Expense categories:** `src/lib/categories.ts`, screens in `settings/categories`. One setting, `expense_categories`: plain keys, or `{key, en, ar, hidden}` once edited. Expenses store the key, so a rename or hide never touches them. A page that shows category names (or `moneyNote`) must pass its dictionary through `withCategories()` first.
+- **WhatsApp:** `src/lib/whatsapp.ts` builds `wa.me` links, `src/components/whatsapp-card.tsx` shows them on a renewal (ours, not yet collected) and on an unpaid invoice (amount = what is left). The app sends nothing. Wording: Settings → WhatsApp messages, setting `whatsapp_messages`; only texts that differ from the i18n defaults are stored. Numbers: Egyptian mobiles, or international with `+` or `00`.
+- **Monthly report:** `src/lib/partner-report.ts`, `/api/pdf/month/YYYY-MM`, button on a closed month's page. It is always the signed-in partner's own: the address has no partner in it. Closed months only.
+
 ## Passkeys map
 
 - Server: `src/lib/passkeys.ts` (SimpleWebAuthn; the challenge is kept 5 minutes in a signed httpOnly cookie, so no extra table). The relying party is `APP_URL`'s host. Uses the existing `passkeys` table.
@@ -161,6 +167,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-23 · Rawan (with Claude) · Phases 5, 6 and 7 built (map above), no migration needed. Tested on a throwaway database with the 2026 import: all 36 reports (12 months × 3 partners) match the month closes and ledgers to the piaster and show nothing of another partner; an open month gives 404; categories added, renamed, hidden, duplicate and last-one refused; messages checked in both languages. Also fixed: a form submitted before the page finished loading was refused (500), because `Referrer-Policy: no-referrer` made browsers send `Origin: null`; now `same-origin`. Typecheck and `next build` pass. Not tried: real WhatsApp on a phone. Phases 8 and 9 wait for the partners' answers. The seven v1 steps are still open; `os.digitivaa.com` still has no DNS record.
 
 - 2026-12-22 · Zeyad (with Claude) · Everything left in v1 is now one ordered checklist for Rawan ("Next steps" above), and five ideas are written as Phases 5 to 9, here and in the spec (v1.5). No code changed. Since Rawan has the import file and does the import on the server, sending it to Zeyad (line below) is only needed if he wants to see the real data on his machine before then.
 

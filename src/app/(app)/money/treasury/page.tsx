@@ -5,6 +5,7 @@ import { Amount, MoneyRow } from "@/components/money";
 import { SmartForm } from "@/components/smart-form";
 import { Card, Empty, Notice, PageHeader, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
+import { withCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { formLabels, moneyNote } from "@/lib/fields";
 import { fmt, formatDate, parseDay, todayCairo } from "@/lib/format";
@@ -19,7 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TreasuryPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const { done } = await searchParams;
   const me = await requirePartner();
-  const { t, lang } = await getI18n();
+  const { t: base, lang } = await getI18n();
+  const t = await withCategories(base, lang);
   const noteText = (n: string | null) => moneyNote(t, n);
   const tt = t.money.treasury;
   const [balance, pct, fx, partners, moves] = await Promise.all([

@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
+import { withCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { walletLabel } from "@/lib/fields";
 import { fmt, formatDate, formatMoney } from "@/lib/format";
@@ -21,7 +22,8 @@ type Line = { id: string; href?: string; date: Date; title: string; sub?: string
 export default async function WalletPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const me = await requirePartner();
-  const { t, lang } = await getI18n();
+  const { t: base, lang } = await getI18n();
+  const t = await withCategories(base, lang);
   const w = await db.wallet.findUnique({ where: { id }, include: { holder: true } }).catch(() => null);
   if (!w) notFound();
   const since = { gte: w.openingOn };

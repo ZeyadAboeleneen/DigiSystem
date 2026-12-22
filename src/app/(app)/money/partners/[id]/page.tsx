@@ -5,6 +5,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Scale, SlidersHorizontal } from "luci
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
+import { withCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { moneyNote, walletLabel } from "@/lib/fields";
@@ -19,7 +20,8 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   // Private: another partner's account looks like a page that does not exist.
   if (id !== (await requirePartner()).id) notFound();
-  const { t, lang } = await getI18n();
+  const { t: base, lang } = await getI18n();
+  const t = await withCategories(base, lang);
   const noteText = (n: string | null) => moneyNote(t, n);
   const pt = t.money.partners;
   const position = (await partnerPositions()).find((p) => p.id === id);

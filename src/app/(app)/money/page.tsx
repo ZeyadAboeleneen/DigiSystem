@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeftRight, BarChart3, FileText, Landmark, Lock, Users, Wallet, Zap } from "lucide-react";
 import { Amount, DeletedNotice, MoneyBar, MoneyRow, MonthSwitcher } from "@/components/money";
 import { Badge, Card, Empty, Notice, SectionTitle, PageHeader, PrimaryLink } from "@/components/ui";
+import { withCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
@@ -16,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ m?: string; deleted?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { t, lang } = await getI18n();
+  const { t: base, lang } = await getI18n();
+  const t = await withCategories(base, lang);
   const now = currentMonth();
   const m = isMonthKey(sp.m) && sp.m <= now ? sp.m : now;
   const { start, end } = monthRange(m);

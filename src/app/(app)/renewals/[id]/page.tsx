@@ -4,12 +4,15 @@ import Link from "next/link";
 import { Banknote, Check, Pencil, Pause, Play, Receipt } from "lucide-react";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
+import { WhatsappCard } from "@/components/whatsapp-card";
 import { Badge, Card, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { setRenewalActive } from "@/lib/actions";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
+import { pi } from "@/lib/money";
 import { alertDays } from "@/lib/renewals";
+import { whatsappLinks } from "@/lib/whatsapp";
 
 const OPEN = ["upcoming", "due", "paid_cost", "collected"];
 
@@ -32,7 +35,7 @@ export default async function RenewalPage({
     .findUnique({
       where: { id },
       include: {
-        client: { select: { id: true, name: true } },
+        client: { select: { id: true, name: true, phone: true } },
         asset: { select: { name: true } },
         server: { select: { id: true, name: true } },
         cycles: {
@@ -49,6 +52,10 @@ export default async function RenewalPage({
   const days = await alertDays();
   const open = [...r.cycles].reverse().find((c) => OPEN.includes(c.status));
   const here = `/renewals/${id}`;
+
+  // A reminder only makes sense while the client still has this renewal to pay.
+  const remind = r.client && r.active && open && !open.payments.length && r.renewedBy === "digitiva" && pi(r.clientPrice) > 0;
+  const wa = remind ? await whatsappLinks("renewal", r.client!.phone, { client: r.client!.name, item: r.name, amount: r.clientPrice, currency: r.clientCurrency, date: open.dueAt }) : null;
 
   const details: [string, string | null | undefined][] = [
     [t.renewals.fields.vendor, r.vendor],
@@ -83,6 +90,8 @@ export default async function RenewalPage({
             </Link>
           </div>
         )}
+
+        {remind && <WhatsappCard links={wa} clientId={r.client!.id} t={t} />}
 
         <Card>
           <dl className="space-y-2 text-sm">

@@ -25,9 +25,11 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
     : null;
   const r = cycle?.renewal;
   const serverId = r?.serverId ?? (sp.server && UUID.test(sp.server) ? sp.server : undefined);
-  const category = !r ? undefined : r.serverId ? "servers" : r.asset?.kind === "domain" ? "domains" : "subscriptions";
+  const usual = !r ? undefined : r.serverId ? "servers" : r.asset?.kind === "domain" ? "domains" : "subscriptions";
 
-  const [categories, sources, cycles, servers] = await Promise.all([categoryOptions(t), sourceOptions(t), cycleOptions(lang, cycle?.id), serverOptions()]);
+  const [categories, sources, cycles, servers] = await Promise.all([categoryOptions(lang), sourceOptions(t), cycleOptions(lang, cycle?.id), serverOptions()]);
+  // A category the partners have hidden is not suggested.
+  const category = categories.some((c) => c.value === usual) ? usual : undefined;
   const rec = { category, payee: r?.vendor, amount: r?.costAmount, currency: r?.costCurrency, renewalCycleId: cycle?.id, serverId };
 
   return (

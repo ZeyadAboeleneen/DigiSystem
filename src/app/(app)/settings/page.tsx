@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bell, Check, FileSignature, LogOut, Pencil, ScanFace, Server } from "lucide-react";
+import { Bell, Check, FileSignature, LogOut, MessageCircle, Pencil, ScanFace, Server, Tags } from "lucide-react";
 import { Card, RowLink, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { setLanguage } from "@/lib/actions";
 import { otherSessions, requirePartner } from "@/lib/auth";
@@ -70,6 +70,24 @@ export default async function SettingsPage() {
               <span>
                 <span className="block font-semibold">{s.templates}</span>
                 <span className="block text-xs text-muted">{s.templatesHint}</span>
+              </span>
+            </span>
+          </RowLink>
+          <RowLink href="/settings/categories">
+            <span className="flex items-center gap-3">
+              <Tags size={18} aria-hidden className="text-blue-tint" />
+              <span>
+                <span className="block font-semibold">{s.categories}</span>
+                <span className="block text-xs text-muted">{s.categoriesHint}</span>
+              </span>
+            </span>
+          </RowLink>
+          <RowLink href="/settings/whatsapp">
+            <span className="flex items-center gap-3">
+              <MessageCircle size={18} aria-hidden className="text-blue-tint" />
+              <span>
+                <span className="block font-semibold">{s.whatsapp}</span>
+                <span className="block text-xs text-muted">{s.whatsappHint}</span>
               </span>
             </span>
           </RowLink>

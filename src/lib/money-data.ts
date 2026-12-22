@@ -1,8 +1,8 @@
 import "server-only";
 import type { Dict } from "@/i18n/en";
+import { categoryName, listCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { formatDate, type Lang } from "@/lib/format";
-import { EXPENSE_CATEGORIES } from "@/lib/schemas";
 
 // Option lists for the money forms, in the current language.
 
@@ -51,14 +51,15 @@ export async function serverOptions(): Promise<Opt[]> {
   return rows.map((s) => ({ value: s.id, label: s.name }));
 }
 
-/** Categories are keys in settings (configurable); known keys are translated, unknown shown as typed. */
-export async function categoryOptions(t: Dict, current?: string | null): Promise<Opt[]> {
-  const row = await db.setting.findUnique({ where: { key: "expense_categories" } });
-  const keys = Array.isArray(row?.value) ? (row.value as string[]) : [...EXPENSE_CATEGORIES];
-  const list = current && !keys.includes(current) ? [...keys, current] : keys;
-  return list.map((k) => ({ value: k, label: t.enums.expenseCategory[k] ?? k }));
+/** The categories in use, plus the one an edited expense already has even if it was hidden since. */
+export async function categoryOptions(lang: Lang, current?: string | null): Promise<Opt[]> {
+  const all = await listCategories();
+  const list = all.filter((c) => !c.hidden || c.key === current);
+  if (current && !all.some((c) => c.key === current)) list.push({ key: current });
+  return list.map((c) => ({ value: c.key, label: categoryName(c, lang) }));
 }
 
+/** t must come from withCategories(), or renamed categories show their old name. */
 export const categoryLabel = (t: Dict, key: string) => t.enums.expenseCategory[key] ?? key;
 
 /** "Paid from": every active wallet, then each partner paying out of pocket. */

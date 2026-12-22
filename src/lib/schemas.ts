@@ -163,6 +163,18 @@ export const SIGNS = ["plus", "minus"] as const;
 /** Default expense categories; the list itself lives in settings (expense_categories). */
 export const EXPENSE_CATEGORIES = ["servers", "domains", "subscriptions", "ads", "salaries", "printing", "equipment", "other"] as const;
 
+const oneName = opt(60);
+/** A category needs a name in at least one language; the other shows the same one. */
+export const categorySchema = z.object({ en: oneName, ar: oneName }).refine((v) => v.en || v.ar, { error: "required", path: ["ar"] });
+
+export const WHATSAPP_KINDS = ["renewal", "invoice"] as const;
+export const WHATSAPP_BLANKS = ["client", "item", "amount", "date"] as const;
+/** A message may only use the known {blanks}: a misspelt one would reach the client as it is. */
+const message = opt(1000)
+  .transform((v) => v && v.replace(/\r\n?/g, "\n"))
+  .refine((v) => [...(v ?? "").matchAll(/\{([^{}]*)\}/g)].every((x) => (WHATSAPP_BLANKS as readonly string[]).includes(x[1])), { error: "unknown_blank" });
+export const whatsappSchema = z.object({ renewal_ar: message, renewal_en: message, invoice_ar: message, invoice_en: message });
+
 const RATE = /^\d{1,6}(\.\d{1,4})?$/;
 const id = z.string().refine((v) => UUID.test(v), { error: "required" });
 const optRate = z

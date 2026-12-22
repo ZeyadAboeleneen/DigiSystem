@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Lock } from "lucide-react";
+import { FileText, Lock } from "lucide-react";
 import { Amount } from "@/components/money";
-import { Badge, Card, Notice, PageHeader, SectionTitle } from "@/components/ui";
+import { Badge, Card, Notice, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoment, formatMonth, formatMoney } from "@/lib/format";
@@ -84,6 +84,14 @@ export default async function ClosePage({
             <div className={row}><dt className="text-muted">{t.money.expenses}</dt><dd className="font-bold">{money(plan.expenses)}</dd></div>
             <div className={row}><dt className="font-semibold">{t.money.net}</dt><dd className="text-lg font-bold">{money(plan.net)}</dd></div>
           </dl>
+          {plan.locked && (
+            <div className="mt-3 flex">
+              <SecondaryLink href={`/api/pdf/month/${m}`} external>
+                <FileText size={16} aria-hidden />
+                {t.report.open}
+              </SecondaryLink>
+            </div>
+          )}
         </Card>
 
         <Card>

@@ -7,12 +7,13 @@ import { chromiumPath, pdfResponse, renderPdf } from "@/lib/pdf";
 /** Shared by the PDF routes: session check, language (?lang= or the device's), PDF or a printable page. */
 export async function servePdf(
   request: Request,
-  build: (lang: Lang) => Promise<{ html: string; filename: string } | null>,
+  build: (lang: Lang, me: { id: string; name: string }) => Promise<{ html: string; filename: string } | null>,
 ) {
-  if (!(await getCurrentPartner())) return new Response("Unauthorized", { status: 401 });
+  const me = await getCurrentPartner();
+  if (!me) return new Response("Unauthorized", { status: 401 });
   const q = new URL(request.url).searchParams;
   const lang: Lang = q.get("lang") === "ar" ? "ar" : q.get("lang") === "en" ? "en" : await getLang();
-  const doc = await build(lang);
+  const doc = await build(lang, me);
   if (!doc) return new Response("Not found", { status: 404 });
 
   // Without a browser on the machine, hand back the page itself: it prints to PDF from the phone.
