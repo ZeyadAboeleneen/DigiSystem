@@ -1,4 +1,4 @@
-# Digitiva OS — Complete Build Brief (v1.4)
+# Digitiva OS — Complete Build Brief (v1.5)
 
 > **How to use this document.** This is the full specification for an internal operations app for Digitiva. Build it phase by phase, in the order given in section 12. Do not add features outside this document without asking. Where this document says "configurable", store the value in the database, never hard-code it. Where it says "never invent", the system must show an empty or "not enough data" state instead of a guess.
 
@@ -20,6 +20,11 @@
 - **Hosting.** Docker Compose behind the server's existing nginx. No Caddy, and no integration with the removed Digitiva Panel (§10).
 - **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
 - **Language (decided 2026-12-21, after v1.1).** English is the main language and Arabic the second; each partner switches in Settings. Quick sale moves to Phase 2, because it records a payment into a wallet (§1, §12).
+
+### Changes in v1.5 (2026-12-22)
+
+- **Phases 5 to 9** are written down for after v1 (§12). None has started, and none is needed to finish v1.
+- **Sign-in email.** Each partner can change their own in Settings, confirmed by a code sent to the new address (§9).
 
 ### Changes in v1.4 (decided 2026-12-22)
 
@@ -412,7 +417,7 @@ Each notification is created once per item per cycle (unique key), so there are 
 - **Login** is a 6-digit code sent by email, entered inside the app.
   - Codes are hashed, expire after 10 minutes, and allow 5 attempts.
   - Requesting a code is rate-limited per email and per IP.
-  - Only the three seeded partner emails can log in. Any other email gets the same neutral response.
+  - Only the three partners' emails can log in; each partner can change their own, confirmed by a code sent to the new address. Any other email gets the same neutral response.
 - **Passkey (WebAuthn)** is offered after the first successful login, per device, which enables Face ID on iOS. Requires HTTPS on the real domain and iOS 16+.
 - **Sessions** use an httpOnly, secure, SameSite=Lax cookie. The token is stored only as a hash, the session lasts 90 days with sliding renewal, and sessions can be revoked from Settings.
 - All routes are behind auth. There are no public pages. `robots.txt` disallows everything, every response carries `X-Robots-Tag: noindex`, and there is no analytics.
@@ -487,11 +492,40 @@ Each notification is created once per item per cycle (unique key), so there are 
 - The DIVO page with its read-only tool layer, and price suggestions from history.
 - **Done when:** "معانا كام" and "إيه اللي بيتجدد الشهر الجاي" are answered correctly from live data, and a new engagement shows a price range only when 3 comparables exist.
 
+### After v1 (proposed 2026-12-22, not started)
+
+These can be started in any order, at any time after v1. The questions in each are answered by the partners before building it.
+
+**Phase 5 — expense categories**
+- A Settings screen to add, rename and hide categories (§4.7). A category that is in use is hidden, never deleted, so old expenses keep theirs.
+- **Done when:** a new category can be used on an expense straight away, and past reports do not change.
+
+**Phase 6 — WhatsApp messages**
+- A button on a renewal and on an unpaid invoice that opens WhatsApp with the client's number and a ready message: the item, the amount and the date. The partner reads it and presses send; the app never sends by itself.
+- The wording is edited in Settings, in Arabic and English.
+- **Done when:** a reminder for a real renewal and one for a late payment open in WhatsApp with the correct details.
+
+**Phase 7 — monthly partner report**
+- A PDF for a closed month: revenue, expenses, treasury, and the partner's own share, payouts and balance. Partner accounts stay private (§4.10), so each partner can only produce their own.
+- **Done when:** the PDF's figures match the month close and the partner's account to the piaster.
+
+**Phase 8 — possible clients**
+- Follow a person from first contact to price offer to agreed or lost, with the offered price and the next follow-up date. The engagement status `lead` already exists (§5); build on it.
+- An agreed offer becomes an engagement without retyping. An offer never counts as revenue.
+- Question: which steps do the partners really go through?
+- **Done when:** an offer can be followed to an engagement, and the follow-ups due today are listed.
+
+**Phase 9 — client link**
+- A private link for one client that shows their invoices and upcoming renewals. Read-only, with no login, and it can be switched off at any time. It never shows costs, margins, notes or other clients.
+- This changes §13, which leaves a client portal out of v1. It is the first page people outside the company can open, so it needs its own security review.
+- Questions: does the link expire, and what exactly may a client see?
+- **Done when:** a client opens their link on a phone and sees only their own rows, and a switched-off link shows nothing.
+
 ---
 
 ## 13. Out of scope for v1
 
-Client portal and client logins · online payments · native apps · inventory · multi-branch · payroll (salaries are recorded as expenses only) · accounting-system integration · automatic bank import · integration with the removed Digitiva Panel.
+Client portal and client logins (a read-only link is proposed as Phase 9) · online payments · native apps · inventory · multi-branch · payroll (salaries are recorded as expenses only) · accounting-system integration · automatic bank import · integration with the removed Digitiva Panel.
 
 ---
 

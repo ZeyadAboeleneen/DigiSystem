@@ -18,28 +18,47 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 |---|---|
 | 0 — skeleton (Next.js, Prisma, login by email code, PWA, English/Arabic) | Done |
 | 1 — clients, engagements, servers, assets, renewals | Done |
-| 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done. The 2026 import is built and tested; it runs on the real database after deployment |
+| 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done. The 2026 import is built and tested; it runs on the server's database after deployment |
 | 3 — alerts and documents | Done and tested on a local database (2026-12-21). Push on the phone waits for deployment |
 | 4 — DIVO and price suggestions | Done; tools and price hints tested on a local database. **The chat itself not yet tried with a real API key** |
 | Passkeys (Face ID sign-in) | Built. Works only on `APP_URL`'s domain over HTTPS (or localhost); real Face ID test after deployment |
 | Look and motion (animated intro, new login, polish across the app) | Done 2026-12-22 and checked in the browser at phone size, English and Arabic. Not yet seen on a real phone |
-| Deployment to the server | **Last**, after everything else. Do not deploy before that. |
+| Deployment to the server | Not done. Step 4 below, once steps 1 to 3 are finished |
+| 5 to 9 — ideas for after v1 | Written down, not started (see "New phases" below) |
 
-### Next steps, in order
+### Next steps: Rawan finishes these, in order
 
-1. **Replace the DigiSpace template's wording** with the real signed contract (Settings → Contract templates). The one in the app is a starter text. A blank is required unless it has a `?` after its key: `{{extra_terms?|شروط إضافية}}`.
-2. **Try DIVO with a real key:** put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
-3. **Passkeys:** built (see the map below). After deployment, on the iPhone: sign in with the code, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID. `APP_URL` must be the real `https://` address, or passkeys fail.
-4. **Import the 2026 data** once the real database exists: see "Importing the 2026 data" below. Its open questions are answered. The workbook and the file made from it are **never** committed.
-5. **Deployment, last:** the files are ready in `deploy/` (Dockerfile, Compose, nginx block, backup and restore scripts); follow [deploy/DEPLOY.md](deploy/DEPLOY.md). The address is `os.digitivaa.com` and the sender is `digitivaa@gmail.com`; still needs the DNS record and a Gmail App Password (both at the top of DEPLOY.md). The Docker image itself has not been built yet (no Docker on the machine that wrote it): the first `docker compose … up --build` on the server is its first build, so read its output.
+Zeyad asked (2026-12-22) for Rawan to finish everything left in v1. Tick each one here and add a log line when it is done.
+
+- [ ] **1. DigiSpace contract text.** Replace the starter text with the wording of the real signed contract (Settings → Contract templates). A blank is required unless it has a `?` after its key: `{{extra_terms?|شروط إضافية}}`. This is typed into a database, so do it (or repeat it) on the server's.
+- [ ] **2. DIVO with a real key.** Put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
+- [ ] **3. Before deploying,** the partners do two things: the DNS `A` record for `os.digitivaa.com` (Hostinger) and a Gmail App Password for `digitivaa@gmail.com`. Both are explained at the top of [deploy/DEPLOY.md](deploy/DEPLOY.md). Get the three real sign-in emails from Zeyad; they go in the server's `.env` only.
+- [ ] **4. Deploy,** following [deploy/DEPLOY.md](deploy/DEPLOY.md), including the backups. The Docker image has never been built yet: the first `docker compose … up --build` on the server is its first build, so read its output.
+- [ ] **5. Import the 2026 data** into the server's database: see "Importing the 2026 data" below. The final file is on Rawan's machine. Back up first. The workbook and that file are **never** committed.
+- [ ] **6. Enter December 2026's expenses** by hand (the workbook has none).
+- [ ] **7. Try it on the real phones.** Sign in with an emailed code (check that it reaches the iCloud address too, and look in junk), install the app from Safari, accept "Use Face ID next time?" on Home, sign out, sign in with Face ID, then turn on notifications. `APP_URL` must be the real `https://` address, or passkeys fail.
+
+When all seven are done, v1 is finished.
+
+### New phases, for after v1
+
+Proposed 2026-12-22, **not started**. Start any of them whenever the partners want; they don't depend on each other. What each one covers and when it counts as done: [spec §12](DIGITIVA_OS_SPEC.md), "After v1".
+
+| Phase | What | State |
+|---|---|---|
+| 5 — expense categories | A screen in Settings to add, rename and hide expense categories | Not started |
+| 6 — WhatsApp messages | A ready message to the client before a renewal, or when a payment is late | Not started |
+| 7 — monthly partner report | A PDF of each closed month for each partner, with only their own account | Not started |
+| 8 — possible clients | Follow someone from the first price offer to the signed deal | Not started |
+| 9 — client link | A private link where a client sees their invoices and renewals | Not started |
 
 ### Sign-in emails
 
-Each partner changes their own in Settings → Change my email (a code goes to the new address first). From the machine that runs the app, `npm run partner:email` lists them and `npm run partner:email -- Rawan new@gmail.com` changes one (on the server, in the `migrate` image). `PARTNERS` in `.env` only creates partners who don't exist yet; it never changes an email.
+Each partner changes their own in Settings → Change my email (a code goes to the new address first). From the machine that runs the app, `npm run partner:email` lists them and `npm run partner:email Rawan new@gmail.com` changes one (on the server, in the `migrate` image). `PARTNERS` in `.env` only creates partners who don't exist yet; it never changes an email.
 
 ### Small known gaps (not blocking)
 
-- Expense categories have no edit screen yet; the spec lists them under Settings (§7). They come from `prisma/seed.ts`.
+- Expense categories have no edit screen yet; the spec lists them under Settings (§7). They come from `prisma/seed.ts`. This is Phase 5.
 - In the partner history, reversal rows from a reopen made before 2026-12-21 are dated the 1st of the month. New ones are dated the month's last day. This only affects old local test data.
 
 ---
@@ -142,6 +161,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-22 · Zeyad (with Claude) · Everything left in v1 is now one ordered checklist for Rawan ("Next steps" above), and five ideas are written as Phases 5 to 9, here and in the spec (v1.5). No code changed. Since Rawan has the import file and does the import on the server, sending it to Zeyad (line below) is only needed if he wants to see the real data on his machine before then.
 
 - 2026-12-22 · Zeyad (with Claude) · Partners can change their sign-in email (screen and `npm run partner:email`), tested on the test database. The seed no longer adds a fourth partner after an email change (it looked partners up by email only, and runs on every deploy). Codes are printed in the terminal when `SMTP_PASS` is empty (in production that is an error, as before). Builds no longer copy the workbook, `data/`, `storage/` or `backups/`. The app runs on Zeyad's Wi-Fi for trying on a phone, on a new empty database with the real emails. Unfinished: **Rawan, please send `data/import-2026.json` to Zeyad privately** (not through the repo); the workbook alone can't replace it, because your confirmed corrections are only in that file.
 
