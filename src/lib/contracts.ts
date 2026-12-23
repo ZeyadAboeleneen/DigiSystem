@@ -17,7 +17,7 @@ import { escapeHtml } from "@/lib/pdf";
 
 const BLANK = /\{\{\s*([\p{L}\p{N}_]+)\s*(\?)?\s*(?:\|\s*([^}]+?)\s*)?\}\}/gu;
 
-const IF = /\{\{#(if|unless)\s+([\p{L}\p{N}_]+)\s*\}\}([\s\S]*?)\{\{\/\1\}\}/gu;
+const IF = /\{\{#(if|unless)\s+([\p{L}\p{N}_]+)\s*\}\}((?:(?!\{\{#)[\s\S])*?)\{\{\/\1\}\}/gu;
 const present = (v: string | undefined) => !!v && v !== "0";
 
 /** when: the value that must be there for this blank to be printed at all. */
@@ -59,7 +59,13 @@ export function contractValues(body: string, typed: Record<string, string>) {
 
 /** Fill the blanks. Values are escaped: what a partner types can never become markup. */
 export function fillTemplate(body: string, values: Record<string, string>) {
-  return body.replace(IF, (_, kind: string, key: string, inner: string) => (present(values[key]) === (kind === "if") ? inner : "")).replace(BLANK, (_, key: string) => escapeHtml(values[key] ?? "").replace(/\n/g, "<br>"));
+  // Innermost first, so one condition can sit inside another.
+  let text = body;
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(IF, (_, kind: string, key: string, inner: string) => (present(values[key]) === (kind === "if") ? inner : ""));
+  }
+  return text.replace(BLANK, (_, key: string) => escapeHtml(values[key] ?? "").replace(/\n/g, "<br>"));
 }
 
 /** A template written in Arabic is printed right-to-left. */
