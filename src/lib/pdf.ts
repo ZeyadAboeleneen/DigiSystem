@@ -83,7 +83,7 @@ export async function renderPdf(html: string) {
     await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     const footer = signed ? { displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: signedFooter() } : {};
-    return await page.pdf({ ...footer, format: "A4", printBackground: true, margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" } });
+    return await page.pdf({ ...footer, format: "A4", printBackground: true, margin: { top: html.includes('<div class="compact">') ? "9mm" : "16mm", bottom: "16mm", left: "14mm", right: "14mm" } });
   } finally {
     await page.close();
   }
