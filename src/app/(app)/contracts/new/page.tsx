@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FileSignature } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm, type FieldDef } from "@/components/smart-form";
 import { Card, Empty, PageHeader, RowLink, SectionTitle } from "@/components/ui";
 import { knownValues, templateFieldList } from "@/lib/contracts";
@@ -22,6 +23,7 @@ export default async function NewContractPage({
 }: {
   searchParams: Promise<{ client?: string; template?: string; engagement?: string }>;
 }) {
+  await requirePartner();
   const sp = await searchParams;
   const { t } = await getI18n();
   const c = t.contracts;
@@ -63,7 +65,7 @@ export default async function NewContractPage({
   }
 
   const engagementId = sp.engagement && UUID.test(sp.engagement) ? sp.engagement : null;
-  const [known, engagements] = await Promise.all([knownValues(client.id, engagementId), engagementOptions(client.id)]);
+  const [known, engagements] = await Promise.all([knownValues(client.id, engagementId), engagementOptions(client.id, true)]);
   const fields: FieldDef[] = [
     { name: "title", label: c.titleField, type: "text", defaultValue: `${template.name} — ${client.name}` },
     ...(engagements.length

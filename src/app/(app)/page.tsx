@@ -4,6 +4,7 @@ import { Bell, Receipt, RefreshCw, Settings, Zap } from "lucide-react";
 import { db } from "@/lib/db";
 import { Amount } from "@/components/money";
 import { PasskeyOffer } from "@/components/passkey-buttons";
+import { OfferRow } from "@/components/offer-row";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
 import { Card, Empty, Notice, SectionTitle } from "@/components/ui";
@@ -14,6 +15,7 @@ import { CountUp } from "@/components/count-up";
 import { NodeNetwork } from "@/components/brand-art";
 import { getI18n } from "@/lib/i18n";
 import { addMonths, cashPosition, closeGate, closeOf, currentMonth, monthFigures } from "@/lib/money";
+import { dueFollowUps } from "@/lib/offers";
 import { dueSoon } from "@/lib/renewals";
 
 // Home — spec §7: how much we have and where it sits, what's due, and this month at a glance.
@@ -24,7 +26,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const h = t.home;
   const m = currentMonth();
   const last = addMonths(m, -1);
-  const [{ days, cycles }, cash, month, lastMonth, lastClose, lastGate, unread] = await Promise.all([
+  const [{ days, cycles }, cash, month, lastMonth, lastClose, lastGate, unread, followUps] = await Promise.all([
     dueSoon(8),
     cashPosition(),
     monthFigures(m),
@@ -32,6 +34,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     closeOf(last),
     closeGate(last),
     db.notification.count({ where: { readAt: null } }),
+    dueFollowUps(),
   ]);
   // Remind to close last month when it had money in it and isn't closed. If an older month with money
   // in it is still open, that one has to be closed first, so the reminder points there instead.
@@ -175,6 +178,25 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         >
           {fmt(h.closePrompt, { month: formatMonth(closeDue, lang) })}
         </Notice>
+      )}
+
+      {followUps.length > 0 && (
+        <Card>
+          <SectionTitle
+            action={
+              <Link href="/offers" className="text-xs font-semibold text-blue-tint">
+                {t.app.seeAll}
+              </Link>
+            }
+          >
+            {t.offers.dueTitle}
+          </SectionTitle>
+          <div className="divide-y divide-line">
+            {followUps.slice(0, 5).map((e) => (
+              <OfferRow key={e.id} o={e} t={t} lang={lang} />
+            ))}
+          </div>
+        </Card>
       )}
 
       <RenewedNotice renewalId={sp.renewed} next={sp.next} back="/" t={t} lang={lang} />

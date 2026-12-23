@@ -1,3 +1,4 @@
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { saveTemplate } from "@/lib/doc-actions";
@@ -6,6 +7,7 @@ import { getI18n } from "@/lib/i18n";
 import { templateFormFields } from "../fields";
 
 export default async function NewTemplatePage() {
+  await requirePartner();
   const { t } = await getI18n();
   return (
     <>

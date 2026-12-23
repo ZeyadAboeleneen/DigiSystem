@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
 import { Empty, PageHeader, PrimaryLink } from "@/components/ui";
@@ -12,6 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RenewalsPage({ searchParams }: { searchParams: Promise<{ renewed?: string; next?: string }> }) {
+  await requirePartner();
   const sp = await searchParams;
   const { t, lang } = await getI18n();
   const days = await alertDays();

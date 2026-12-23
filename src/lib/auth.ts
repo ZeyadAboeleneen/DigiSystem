@@ -35,7 +35,7 @@ function hashCode(email: string, code: string) {
   return createHmac("sha256", secret()).update(`${email}:${code}`).digest("hex");
 }
 
-function hashToken(token: string) {
+export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 

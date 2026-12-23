@@ -32,7 +32,7 @@ export async function invoiceFormData(t: Dict, lang: Lang, includeCycle?: string
   };
   const [clients, engagementRows, cycles] = await Promise.all([
     clientOptions(),
-    db.engagement.findMany({ where: { status: { not: "cancelled" } }, orderBy: { occurredOn: "desc" }, take: 500 }),
+    db.engagement.findMany({ where: { status: { in: ["in_progress", "delivered"] } }, orderBy: { occurredOn: "desc" }, take: 500 }),
     cycleOptions(lang, includeCycle),
   ]);
   const engagements = engagementRows.map((e) => ({

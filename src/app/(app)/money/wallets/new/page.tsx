@@ -1,3 +1,4 @@
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { formLabels, walletFields } from "@/lib/fields";
@@ -6,6 +7,7 @@ import { saveWallet } from "@/lib/money-actions";
 import { partnerOptions } from "@/lib/money-data";
 
 export default async function NewWalletPage() {
+  await requirePartner();
   const t = await getDict();
   return (
     <>

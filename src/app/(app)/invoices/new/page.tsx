@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePartner } from "@/lib/auth";
 import { InvoiceForm } from "@/components/invoice-form";
 import { Empty, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -19,6 +20,7 @@ export default async function NewInvoicePage({
 }: {
   searchParams: Promise<{ client?: string; engagement?: string; cycle?: string; back?: string }>;
 }) {
+  await requirePartner();
   const sp = await searchParams;
   const { t, lang } = await getI18n();
   const back = safeBack(sp.back, "/invoices");

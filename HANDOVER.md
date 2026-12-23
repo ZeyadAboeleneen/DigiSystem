@@ -12,7 +12,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 
 ---
 
-## Where we are (2026-12-22)
+## Where we are (2026-12-23)
 
 | Phase | State |
 |---|---|
@@ -25,7 +25,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 | Look and motion (animated intro, new login, polish across the app) | Done 2026-12-22 and checked in the browser at phone size, English and Arabic. Not yet seen on a real phone |
 | Deployment to the server | Not done. Step 4 below, once steps 1 to 3 are finished |
 | 5, 6, 7 — expense categories, WhatsApp messages, monthly partner report | Done 2026-12-23, tested on a throwaway database |
-| 8, 9 — possible clients, client link | Not started: the partners answer their questions first (see "New phases" below) |
+| 8, 9 — possible clients, client link | Done 2026-12-23, tested on a throwaway database and a production build. Needs migration `20261223090000_offers_client_links` and `CLIENT_URL` |
 
 ### Next steps: Rawan finishes these, in order
 
@@ -33,7 +33,7 @@ Zeyad asked (2026-12-22) for Rawan to finish everything left in v1. Tick each on
 
 - [ ] **1. DigiSpace contract text.** Replace the starter text with the wording of the real signed contract (Settings → Contract templates). A blank is required unless it has a `?` after its key: `{{extra_terms?|شروط إضافية}}`. This is typed into a database, so do it (or repeat it) on the server's.
 - [ ] **2. DIVO with a real key.** Put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
-- [ ] **3. Before deploying,** the partners do two things: the DNS `A` record for `os.digitivaa.com` (Hostinger) and a Gmail App Password for `digitivaa@gmail.com`. Both are explained at the top of [deploy/DEPLOY.md](deploy/DEPLOY.md). Get the three real sign-in emails from Zeyad; they go in the server's `.env` only.
+- [ ] **3. Before deploying,** the partners do two things: the DNS `A` records for `os.digitivaa.com` and for the clients' links, `my.digitivaa.com` unless they pick another name (Hostinger) and a Gmail App Password for `digitivaa@gmail.com`. Both are explained at the top of [deploy/DEPLOY.md](deploy/DEPLOY.md). Get the three real sign-in emails from Zeyad; they go in the server's `.env` only.
 - [ ] **4. Deploy,** following [deploy/DEPLOY.md](deploy/DEPLOY.md), including the backups. The Docker image has never been built yet: the first `docker compose … up --build` on the server is its first build, so read its output.
 - [ ] **5. Import the 2026 data** into the server's database: see "Importing the 2026 data" below. The final file is on Rawan's machine. Back up first. The workbook and that file are **never** committed.
 - [ ] **6. Enter December 2026's expenses** by hand (the workbook has none).
@@ -43,15 +43,15 @@ When all seven are done, v1 is finished.
 
 ### New phases, for after v1
 
-Proposed 2026-12-22; 5 to 7 are done. Start any of them whenever the partners want; they don't depend on each other. What each one covers and when it counts as done: [spec §12](DIGITIVA_OS_SPEC.md), "After v1".
+Proposed 2026-12-22; all five are done. What each one covers and when it counts as done: [spec §12](DIGITIVA_OS_SPEC.md), "After v1".
 
 | Phase | What | State |
 |---|---|---|
 | 5 — expense categories | A screen in Settings to add, rename and hide expense categories | Done 2026-12-23 |
 | 6 — WhatsApp messages | A ready message to the client before a renewal, or when a payment is late | Done 2026-12-23. Opening it in the real WhatsApp on a phone not tried yet |
 | 7 — monthly partner report | A PDF of each closed month for each partner, with only their own account | Done 2026-12-23 |
-| 8 — possible clients | Follow someone from the first price offer to the signed deal | Waiting for an answer: which steps do the partners really go through? |
-| 9 — client link | A private link where a client sees their invoices and renewals | Waiting for answers: does the link expire, and what may a client see? |
+| 8 — possible clients | Follow someone from the first price offer to the signed deal | Done 2026-12-23 |
+| 9 — client link | A private link where a client sees their invoices and renewals | Done 2026-12-23. Not opened on a real phone yet; the subdomain's name still has to be confirmed |
 
 ### Sign-in emails
 
@@ -118,6 +118,12 @@ Choices made in the file: rows have only a month, so they are dated the 1st (the
 - **WhatsApp:** `src/lib/whatsapp.ts` builds `wa.me` links, `src/components/whatsapp-card.tsx` shows them on a renewal (ours, not yet collected) and on an unpaid invoice (amount = what is left). The app sends nothing. Wording: Settings → WhatsApp messages, setting `whatsapp_messages`; only texts that differ from the i18n defaults are stored. Numbers: Egyptian mobiles, or international with `+` or `00`.
 - **Monthly report:** `src/lib/partner-report.ts`, `/api/pdf/month/YYYY-MM`, button on a closed month's page. It is always the signed-in partner's own: the address has no partner in it. Closed months only.
 
+## Phases 8 and 9 map
+
+- **Possible clients:** screens in `offers/`, actions in `src/lib/offer-actions.ts`. An offer is an engagement with status `lead`, `offer_sent` or `lost`; agreeing turns the same row into `in_progress`, sold that day. Anything that adds up jobs must filter by `JOB_STATUS` (`src/lib/schemas.ts`). Follow-ups due show on Home, in the offers list and as a daily alert (`follow_up`).
+- **Client link:** `src/lib/client-link.ts` (token, what may be read), `src/lib/client-page.ts` (the page: plain HTML, no script), routes in `src/app/c/`, card on the client's Papers tab. The token comes from `AUTH_SECRET` and the link's id; the database keeps only its hash. `src/proxy.ts` splits the two addresses: `CLIENT_URL` serves `/c/…` only, and `/c/…` is closed on `APP_URL`. Locally it is `http://my.localhost:3000`.
+- **To show the client something new,** add its column to the `select` in `clientView()` and think first whether a client may see it.
+
 ## Passkeys map
 
 - Server: `src/lib/passkeys.ts` (SimpleWebAuthn; the challenge is kept 5 minutes in a signed httpOnly cookie, so no extra table). The relying party is `APP_URL`'s host. Uses the existing `passkeys` table.
@@ -155,6 +161,9 @@ If Postgres is installed but you don't know its password, start a private one in
 - **Text:** every word on screen comes from `src/i18n/en.ts` and `src/i18n/ar.ts`. Add every key to both. English is the main language.
 - **Seeing the intro again** while working: run `sessionStorage.removeItem("dgv-intro")` in the browser console and reload. After a hot reload of the root layout, the dev console may say "Encountered a script tag while rendering React component"; that is the intro check, harmless, and gone on a normal load.
 
+- **Every page checks the sign-in itself:** `await requirePartner()` first thing in each `page.tsx`, and in `generateMetadata` when it reads the database. The layout's check is not enough: with a made-up cookie the page's data still came back inside the redirect (found and fixed 2026-12-23).
+- **Database connections speak UTC** (`src/lib/db.ts`). Prisma's adapter ignores the time zone, so on a Cairo-time Postgres every expiry was two or three hours late.
+
 ## Never
 
 - Commit `.env`, the `.xlsx` data file, or any database dump (`.gitignore` already blocks them; keep it that way).
@@ -167,6 +176,8 @@ If Postgres is installed but you don't know its password, start a private one in
 ## Log
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
+
+- 2026-12-23 · Rawan (with Claude) · Phases 8 and 9 built (map above; run `npx prisma migrate deploy` and `npm run db:generate`, add `CLIENT_URL` to `.env`). The partners chose four steps, a one-year link, and a separate subdomain for clients. Tested on a production build: 65 security checks of the link (other clients' rows, costs, notes, wallets, drafts, void invoices, expired and switched-off links, the app closed on the clients' address) and an offer followed to a job on screen. Three older faults found and fixed on the way: pages leaked data to a made-up session cookie; expiry times were hours late on a Cairo-time database; the daily check crashed and phone notifications never sent with VAPID keys set (web-push 4 changed its exports), now tested with a real encrypted send to a local receiver. Left: the subdomain's name, its DNS record and certificate, and a try on real phones.
 
 - 2026-12-23 · Rawan (with Claude) · Phases 5, 6 and 7 built (map above), no migration needed. Tested on a throwaway database with the 2026 import: all 36 reports (12 months × 3 partners) match the month closes and ledgers to the piaster and show nothing of another partner; an open month gives 404; categories added, renamed, hidden, duplicate and last-one refused; messages checked in both languages. Also fixed: a form submitted before the page finished loading was refused (500), because `Referrer-Policy: no-referrer` made browsers send `Origin: null`; now `same-origin`. Typecheck and `next build` pass. Not tried: real WhatsApp on a phone. Phases 8 and 9 wait for the partners' answers. The seven v1 steps are still open; `os.digitivaa.com` still has no DNS record.
 

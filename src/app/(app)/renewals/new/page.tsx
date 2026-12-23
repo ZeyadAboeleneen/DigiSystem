@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { saveRenewal } from "@/lib/actions";
@@ -11,6 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewRenewalPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
+  await requirePartner();
   const { client } = await searchParams;
   const t = await getDict();
   const choices = await renewalChoices();

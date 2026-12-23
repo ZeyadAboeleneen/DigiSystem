@@ -30,7 +30,11 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: { "/*": ["./*.xlsx", "./data/**/*", "./storage/**/*", "./backups/**/*"] },
   serverExternalPackages: ["playwright-core", "web-push"],
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // A client's address holds their private token: it must not travel to any other page.
+      { source: "/c/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
   },
 };
 

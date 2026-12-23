@@ -9,8 +9,9 @@ import {
   CURRENCIES,
   CYCLES,
   ENGAGEMENT_SIZES,
-  ENGAGEMENT_STATUS,
   ENGAGEMENT_TYPES,
+  JOB_STATUS,
+  OFFER_OPEN,
   RENEWED_BY,
   WALLET_KINDS,
 } from "@/lib/schemas";
@@ -54,9 +55,33 @@ export function engagementFields(t: Dict, rec?: Rec): FieldDef[] {
     { name: "title", label: f.title, type: "text", hint: f.titleHint, defaultValue: str(rec?.title) },
     { name: "price", label: f.price, type: "money", placeholder: "1500", half: true, defaultValue: str(rec?.price) },
     { name: "currency", label: f.currency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, defaultValue: str(rec?.currency ?? "EGP") },
-    { name: "status", label: f.status, type: "select", options: opts(ENGAGEMENT_STATUS, t.enums.engagementStatus), half: true, defaultValue: str(rec?.status ?? "in_progress") },
+    { name: "status", label: f.status, type: "select", options: opts(JOB_STATUS, t.enums.engagementStatus), half: true, defaultValue: str(rec?.status ?? "in_progress") },
     { name: "occurredOn", label: f.occurredOn, type: "date", half: true, defaultValue: str(rec?.occurredOn ?? todayCairo()) },
     { name: "deliveredAt", label: f.deliveredAt, type: "date", optional: true, half: true, defaultValue: str(rec?.deliveredAt) },
+    { name: "scopeNotes", label: f.scopeNotes, type: "textarea", optional: true, hint: f.scopeHint, defaultValue: str(rec?.scopeNotes) },
+  ];
+}
+
+/** A possible client's offer. A new one also picks the client, or types a new name. */
+export function offerFields(t: Dict, x: { rec?: Rec; clients?: Opt[]; clientId?: string }): FieldDef[] {
+  const f = t.engagements.fields;
+  const o = t.offers.fields;
+  const rec = x.rec;
+  return [
+    ...(x.clients
+      ? ([
+          { name: "clientId", label: t.money.quick.fields.client, type: "select", optional: true, options: x.clients, defaultValue: x.clientId ?? "" },
+          { name: "clientName", label: t.money.quick.fields.clientName, type: "text", optional: true, half: true, showWhen: { field: "clientId", is: "" } },
+          { name: "clientPhone", label: t.clients.fields.phone, type: "tel", optional: true, ltr: true, half: true, placeholder: "01012345678", showWhen: { field: "clientId", is: "" } },
+        ] satisfies FieldDef[])
+      : []),
+    { name: "title", label: o.title, type: "text", hint: f.titleHint, defaultValue: str(rec?.title) },
+    { name: "type", label: f.type, type: "select", options: opts(ENGAGEMENT_TYPES, t.enums.engagementType), half: true, defaultValue: str(rec?.type ?? "website") },
+    { name: "size", label: f.size, type: "select", optional: true, options: opts(ENGAGEMENT_SIZES, t.enums.engagementSize), half: true, defaultValue: str(rec?.size) },
+    { name: "price", label: o.price, type: "money", optional: true, placeholder: "1500", half: true, defaultValue: Number(str(rec?.price)) > 0 ? str(rec?.price) : "" },
+    { name: "currency", label: f.currency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, defaultValue: str(rec?.currency ?? "EGP") },
+    { name: "status", label: o.step, type: "select", options: opts(OFFER_OPEN, t.enums.engagementStatus), half: true, defaultValue: str(rec?.status ?? "lead") },
+    { name: "followUpAt", label: o.followUpAt, type: "date", optional: true, half: true, defaultValue: str(rec?.followUpAt) },
     { name: "scopeNotes", label: f.scopeNotes, type: "textarea", optional: true, hint: f.scopeHint, defaultValue: str(rec?.scopeNotes) },
   ];
 }

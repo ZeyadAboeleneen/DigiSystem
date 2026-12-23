@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Archive, ExternalLink, FileSignature, Mail, Pencil, Phone, Plus, RotateCcw } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
+import { ClientLinkCard } from "@/components/client-link-card";
 import { RememberClient } from "@/components/recent-clients";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
@@ -18,6 +20,7 @@ import { walletLabel } from "@/lib/fields";
 import { latestFx, paidToward, pi } from "@/lib/money";
 import { invoicePaid } from "@/lib/invoices";
 import { daysFromToday } from "@/lib/format";
+import { JOB_STATUS } from "@/lib/schemas";
 
 const TABS = ["work", "assets", "renewals", "money", "docs"] as const;
 type Tab = (typeof TABS)[number];
@@ -39,6 +42,7 @@ async function load(id: string) {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requirePartner();
   const client = await db.client.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
   return { title: client?.name ?? "—" };
 }
@@ -50,6 +54,7 @@ export default async function ClientPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string; done?: string; renewed?: string; next?: string }>;
 }) {
+  await requirePartner();
   const { id } = await params;
   const sp = await searchParams;
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "work";
@@ -91,6 +96,8 @@ export default async function ClientPage({
         </Notice>
       )}
       {sp.done === "restored" && <Notice>{t.clients.restored}</Notice>}
+      {sp.done === "link-off" && <Notice>{t.clientLink.isOff}</Notice>}
+      {sp.done === "agreed" && <Notice>{t.offers.agreed}</Notice>}
       {sp.done === "sold" && <Notice>{t.money.quick.done}</Notice>}
       <RenewedNotice renewalId={sp.renewed} next={sp.next} back={here} t={t} lang={lang} />
 
@@ -157,7 +164,11 @@ export default async function ClientPage({
 
       {tab === "work" && (
         <section className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <SecondaryLink href={`/offers/new?client=${id}`}>
+              <Plus size={16} aria-hidden />
+              {t.offers.new}
+            </SecondaryLink>
             <SecondaryLink href={`/clients/${id}/engagements/new`}>
               <Plus size={16} aria-hidden />
               {t.engagements.new}
@@ -169,7 +180,7 @@ export default async function ClientPage({
             client.engagements.map((e) => (
               <Link
                 key={e.id}
-                href={`/engagements/${e.id}/edit`}
+                href={(JOB_STATUS as readonly string[]).includes(e.status) ? `/engagements/${e.id}/edit` : `/offers/${e.id}`}
                 className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-surface-2"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -181,8 +192,8 @@ export default async function ClientPage({
                     </p>
                   </div>
                   <div className="text-end">
-                    <p className="whitespace-nowrap text-[15px] font-bold">{formatMoney(e.price, e.currency, lang)}</p>
-                    <Badge tone={e.status === "delivered" ? "good" : e.status === "cancelled" ? "neutral" : "info"}>
+                    <p className="whitespace-nowrap text-[15px] font-bold">{Number(e.price.toString()) > 0 || (JOB_STATUS as readonly string[]).includes(e.status) ? formatMoney(e.price, e.currency, lang) : t.offers.noPrice}</p>
+                    <Badge tone={e.status === "delivered" ? "good" : e.status === "cancelled" || e.status === "lost" ? "neutral" : "info"}>
                       {t.enums.engagementStatus[e.status]}
                     </Badge>
                   </div>
@@ -258,7 +269,12 @@ export default async function ClientPage({
       )}
 
       {tab === "money" && <MoneyTab clientId={id} t={t} lang={lang} />}
-      {tab === "docs" && <DocsTab clientId={id} t={t} lang={lang} />}
+      {tab === "docs" && (
+        <>
+          <ClientLinkCard client={client} t={t} lang={lang} />
+          <DocsTab clientId={id} t={t} lang={lang} />
+        </>
+      )}
     </div>
   );
 }
@@ -268,7 +284,7 @@ async function MoneyTab({ clientId, t, lang }: { clientId: string; t: Dict; lang
   const ct = t.money.clientTab;
   const [engagements, payments, fx] = await Promise.all([
     db.engagement.findMany({
-      where: { clientId, status: { not: "lead" } },
+      where: { clientId, status: { in: [...JOB_STATUS] } },
       include: { payments: { where: { deletedAt: null }, select: { amount: true, currency: true, amountEgp: true } } },
       orderBy: { occurredOn: "desc" },
     }),

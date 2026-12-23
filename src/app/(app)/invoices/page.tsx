@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Amount, MoneyRow } from "@/components/money";
 import { Badge, Card, Empty, PageHeader, PrimaryLink } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -18,6 +19,7 @@ type Filter = (typeof FILTERS)[number];
 
 // Who hasn't paid (spec §4.12): unpaid first, oldest due date first.
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+  await requirePartner();
   const sp = await searchParams;
   const filter: Filter = (FILTERS as readonly string[]).includes(sp.f ?? "") ? (sp.f as Filter) : "open";
   const { t, lang } = await getI18n();

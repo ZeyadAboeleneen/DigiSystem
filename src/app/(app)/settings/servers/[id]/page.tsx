@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Badge, Card, Empty, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requirePartner();
   const s = await db.server.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
   return { title: s?.name ?? "—" };
 }
 
 export default async function ServerPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const { t, lang } = await getI18n();
   const server = await db.server

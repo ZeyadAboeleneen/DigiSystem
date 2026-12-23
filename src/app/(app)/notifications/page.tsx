@@ -21,6 +21,7 @@ const TONE: Record<string, string> = {
   invoice_overdue: "bg-danger",
   server_losing: "bg-danger",
   client_quiet: "bg-blue-tint",
+  follow_up: "bg-green-tint",
   month_not_closed: "bg-warn",
 };
 

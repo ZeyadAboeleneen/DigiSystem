@@ -14,6 +14,7 @@ import {
   assetSchema,
   clientSchema,
   engagementSchema,
+  JOB_STATUS,
   renewalSchema,
   serverSchema,
 } from "@/lib/schemas";
@@ -84,7 +85,7 @@ export async function saveEngagement(
     scopeNotes: d.scopeNotes,
   };
   try {
-    if (id) await db.engagement.update({ where: { id }, data: fields });
+    if (id) await db.engagement.update({ where: { id, status: { in: [...JOB_STATUS] } }, data: fields });
     else {
       await db.engagement.create({ data: { ...fields, clientId, createdBy: me.id } });
       // First job sets the client's "since" date when it was left empty.

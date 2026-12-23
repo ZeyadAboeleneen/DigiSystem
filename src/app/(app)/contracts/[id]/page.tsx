@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText, RefreshCw, Send } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { SignedUpload } from "@/components/signed-upload";
 import { Badge, Card, Notice, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -11,11 +12,13 @@ import { getI18n } from "@/lib/i18n";
 import { chromiumPath } from "@/lib/pdf";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requirePartner();
   const c = await db.contract.findUnique({ where: { id: (await params).id }, select: { title: true } }).catch(() => null);
   return { title: c?.title ?? "—" };
 }
 
 export default async function ContractPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const sp = await searchParams;
   const { t, lang } = await getI18n();

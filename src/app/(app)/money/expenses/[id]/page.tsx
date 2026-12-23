@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { DeleteButton } from "@/components/money";
 import { SmartForm } from "@/components/smart-form";
 import { Notice, PageHeader } from "@/components/ui";
@@ -10,6 +11,7 @@ import { saveExpense } from "@/lib/money-actions";
 import { categoryOptions, cycleOptions, serverOptions, sourceOptions } from "@/lib/money-data";
 
 export default async function EditExpensePage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const { t, lang } = await getI18n();
   const e = await db.expense.findUnique({ where: { id }, include: { paidFromWallet: true } }).catch(() => null);

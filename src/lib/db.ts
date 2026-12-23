@@ -8,7 +8,9 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 function createClient() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  // The adapter reads every timestamp as if it were UTC, so the connection must speak UTC. Without this,
+  // a database set to Cairo time makes login codes, sessions and client links expire hours late.
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, options: "-c timezone=UTC" }) });
 }
 
 export const db = globalForPrisma.prisma ?? createClient();

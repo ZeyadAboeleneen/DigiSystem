@@ -17,7 +17,7 @@ import { BotFilled, HouseFilled, UsersFilled, WalletFilled } from "./tab-icons";
 
 const tabs = [
   { key: "home", href: "/", icon: House, filled: HouseFilled, match: [] as string[] },
-  { key: "clients", href: "/clients", icon: Users, filled: UsersFilled, match: ["/clients", "/engagements", "/assets"] },
+  { key: "clients", href: "/clients", icon: Users, filled: UsersFilled, match: ["/clients", "/offers", "/engagements", "/assets"] },
   { key: "money", href: "/money", icon: Wallet, filled: WalletFilled, match: ["/money"] },
   { key: "divo", href: "/divo", icon: Bot, filled: BotFilled, match: ["/divo"] },
 ] as const;

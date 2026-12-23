@@ -5,7 +5,9 @@ import { daysFromToday, parseDay, todayCairo, toDay } from "@/lib/format";
 import { invoicePaid, overdueGraceDays } from "@/lib/invoices";
 import { addMonths, closeGate, closeOf, currentMonth, latestFx, monthFigures, pi } from "@/lib/money";
 import { pushPending } from "@/lib/push";
+import { dueFollowUps } from "@/lib/offers";
 import { alertDays } from "@/lib/renewals";
+import { JOB_STATUS } from "@/lib/schemas";
 
 // The daily check (spec §8), run at 09:00 Africa/Cairo. Each notification is created once per
 // item per cycle: the (kind, entity_id, cycle_key) unique key makes re-running it harmless.
@@ -125,7 +127,7 @@ async function quietClients(created: string[]) {
       id: true,
       name: true,
       createdAt: true,
-      engagements: { select: { occurredOn: true }, orderBy: { occurredOn: "desc" }, take: 1 },
+      engagements: { where: { status: { in: [...JOB_STATUS] } }, select: { occurredOn: true }, orderBy: { occurredOn: "desc" }, take: 1 },
       payments: { where: { deletedAt: null }, select: { receivedAt: true }, orderBy: { receivedAt: "desc" }, take: 1 },
     },
   });
@@ -136,6 +138,14 @@ async function quietClients(created: string[]) {
     const days = -daysFromToday(last);
     if (days < QUIET_DAYS) continue;
     if (await raise({ kind: "client_quiet", entityType: "client", entityId: c.id, cycleKey: toDay(last), href: `/clients/${c.id}`, data: { name: c.name, days } })) created.push("client_quiet");
+  }
+}
+
+/** Possible clients to talk to again today. Moving the day on makes a new reminder. */
+async function followUps(created: string[]) {
+  for (const e of await dueFollowUps()) {
+    const data = { client: e.client.name, title: e.title, price: Number(e.price.toString()), currency: e.currency };
+    if (await raise({ kind: "follow_up", entityType: "engagement", entityId: e.id, cycleKey: toDay(e.followUpAt!), dueAt: e.followUpAt, href: `/offers/${e.id}`, data })) created.push("follow_up");
   }
 }
 
@@ -157,8 +167,13 @@ export async function runDailyJob() {
   await invoices(created);
   await servers(created);
   await quietClients(created);
+  await followUps(created);
   await monthClose(created);
-  const push = await pushPending();
+  // A push problem (bad keys, no network) must not undo the check: the alerts are saved in the app already.
+  const push = await pushPending().catch((err) => {
+    console.error("push failed", err);
+    return { sent: 0, failed: true as const };
+  });
   const now = { day: todayCairo(), at: new Date().toISOString(), created: created.length };
   await db.setting.upsert({ where: { key: LAST_RUN_KEY }, update: { value: now }, create: { key: LAST_RUN_KEY, value: now } });
   return { created: created.length, kinds: created, push };

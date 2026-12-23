@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { templateFieldList } from "@/lib/contracts";
@@ -9,6 +10,7 @@ import { getI18n } from "@/lib/i18n";
 import { templateFormFields } from "../fields";
 
 export default async function EditTemplatePage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const { t } = await getI18n();
   const tpl = await db.contractTemplate.findUnique({ where: { id } }).catch(() => null);

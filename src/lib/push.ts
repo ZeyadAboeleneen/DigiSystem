@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { ar } from "@/i18n/ar";
 import { en } from "@/i18n/en";
 import { db } from "@/lib/db";
@@ -22,7 +22,7 @@ function configure() {
     configured = false;
     return false;
   }
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:digitivaa@gmail.com", pub, priv);
+  setVapidDetails(process.env.VAPID_SUBJECT || "mailto:digitivaa@gmail.com", pub, priv);
   configured = true;
   return true;
 }
@@ -34,7 +34,7 @@ type Payload = { title: string; body: string; href: string; tag: string };
 async function sendTo(sub: { id: string; endpoint: string; keys: unknown }, payload: Payload) {
   const keys = sub.keys as { p256dh: string; auth: string };
   try {
-    await webpush.sendNotification({ endpoint: sub.endpoint, keys }, JSON.stringify(payload), { TTL: 60 * 60 * 24 });
+    await sendNotification({ endpoint: sub.endpoint, keys }, JSON.stringify(payload), { TTL: 60 * 60 * 24 });
     return true;
   } catch (e) {
     const status = (e as { statusCode?: number }).statusCode;

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -8,6 +9,7 @@ import { saveWallet } from "@/lib/money-actions";
 import { partnerOptions } from "@/lib/money-data";
 
 export default async function EditWalletPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const t = await getDict();
   const wallet = await db.wallet.findUnique({ where: { id } }).catch(() => null);

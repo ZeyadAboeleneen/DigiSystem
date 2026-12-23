@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { DeleteButton } from "@/components/money";
 import { SmartForm } from "@/components/smart-form";
 import { Notice, PageHeader } from "@/components/ui";
@@ -12,6 +13,7 @@ import { FileText } from "lucide-react";
 import { SecondaryLink } from "@/components/ui";
 
 export default async function EditPaymentPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const { t, lang } = await getI18n();
   const p = await db.payment.findUnique({ where: { id }, include: { wallet: true } }).catch(() => null);

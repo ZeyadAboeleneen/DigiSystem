@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Banknote, Check, Pencil, Pause, Play, Receipt } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { RenewalCard } from "@/components/renewal-card";
 import { RenewedNotice } from "@/components/renewed-notice";
 import { WhatsappCard } from "@/components/whatsapp-card";
@@ -17,6 +18,7 @@ import { whatsappLinks } from "@/lib/whatsapp";
 const OPEN = ["upcoming", "due", "paid_cost", "collected"];
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requirePartner();
   const r = await db.renewal.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
   return { title: r?.name ?? "—" };
 }
@@ -28,6 +30,7 @@ export default async function RenewalPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ renewed?: string; next?: string }>;
 }) {
+  await requirePartner();
   const { id } = await params;
   const sp = await searchParams;
   const { t, lang } = await getI18n();

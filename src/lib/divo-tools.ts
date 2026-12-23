@@ -19,7 +19,7 @@ import {
 } from "@/lib/money";
 import { priceStats } from "@/lib/prices";
 import { alertDays } from "@/lib/renewals";
-import { ENGAGEMENT_SIZES, ENGAGEMENT_TYPES } from "@/lib/schemas";
+import { ENGAGEMENT_SIZES, ENGAGEMENT_TYPES, JOB_STATUS } from "@/lib/schemas";
 import { searchTokens } from "@/lib/text";
 
 // DIVO's tool layer (spec §4.14): read-only views of the same database the screens use.
@@ -223,7 +223,7 @@ const TOOLS = {
           status: c.status,
           phone: c.phone,
           first_work: day(c.firstWorkAt),
-          jobs: c.engagements.map((e) => {
+          jobs: c.engagements.filter((e) => (JOB_STATUS as readonly string[]).includes(e.status)).map((e) => {
             const paid = paidToward(e, e.payments, fx?.rate ?? null);
             return {
               title: e.title,
@@ -236,6 +236,10 @@ const TOOLS = {
               left: { amount: num(Math.max(0, pi(e.price) - paid)), currency: e.currency },
             };
           }),
+          // Not sold: never add these to what the client owes or to revenue.
+          offers_not_agreed: c.engagements
+            .filter((e) => !(JOB_STATUS as readonly string[]).includes(e.status))
+            .map((e) => ({ title: e.title, step: e.status, offered_price: Number(e.price.toString()) > 0 ? money(e.price, e.currency) : null, follow_up: day(e.followUpAt) })),
           assets: c.assets.map((a) => ({ name: a.name, kind: a.kind, url: a.url, status: a.status, server: a.server?.name ?? null })),
           renewals: c.renewals.map((r) => ({
             name: r.name,

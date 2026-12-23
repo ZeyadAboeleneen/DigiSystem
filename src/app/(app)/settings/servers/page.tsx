@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Card, Empty, PageHeader, PrimaryLink, RowLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmt, formatMoney } from "@/lib/format";
@@ -10,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ServersPage() {
+  await requirePartner();
   const { t, lang } = await getI18n();
   const servers = await db.server.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { assets: true } } } });
 

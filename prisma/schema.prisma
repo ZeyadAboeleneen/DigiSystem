@@ -37,11 +37,14 @@ enum EngagementSize {
   large
 }
 
+// An offer is lead (contacted) → offer_sent → in_progress (agreed) or lost; only agreed work counts as sold.
 enum EngagementStatus {
   lead
+  offer_sent
   in_progress
   delivered
   cancelled
+  lost
 }
 
 enum AssetKind {
@@ -296,9 +299,27 @@ model Client {
   payments    Payment[]
   invoices    Invoice[]
   contracts   Contract[]
+  links       ClientLink[]
 
   @@index([searchText])
   @@map("clients")
+}
+
+/// A private read-only page for one client (spec Phase 9). Only the token's hash is kept.
+model ClientLink {
+  id        String    @id @default(uuid()) @db.Uuid
+  clientId  String    @map("client_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdBy String?   @map("created_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@map("client_links")
 }
 
 model Engagement {
@@ -313,6 +334,7 @@ model Engagement {
   deliveredAt DateTime?        @map("delivered_at") @db.Date
   status      EngagementStatus @default(in_progress)
   occurredOn  DateTime         @map("occurred_on") @db.Date
+  followUpAt  DateTime?        @map("follow_up_at") @db.Date // offers only: when to talk to them again
   createdBy   String?          @map("created_by") @db.Uuid
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz

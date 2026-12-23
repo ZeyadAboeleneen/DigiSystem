@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FileSignature, Plus } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Badge, Card, Empty, PageHeader, PrimaryLink, RowLink } from "@/components/ui";
 import { templateFieldList } from "@/lib/contracts";
 import { db } from "@/lib/db";
@@ -10,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TemplatesPage() {
+  await requirePartner();
   const { t } = await getI18n();
   const s = t.templates;
   const list = await db.contractTemplate.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }] });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { saveClient } from "@/lib/actions";
@@ -10,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewClientPage() {
+  await requirePartner();
   const t = await getDict();
   return (
     <>

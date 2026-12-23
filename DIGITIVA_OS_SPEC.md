@@ -241,7 +241,7 @@ Every table has `id` (uuid), `created_at` (timestamptz, default now) and `update
 **partner_ledger** — partner_id, kind, amount_egp, occurred_on, month_close_id (nullable), expense_id (nullable), note
 
 **clients** — name, company, phone, email, first_work_at, status (active | paused | archived), notes, search_text (normalized)
-**engagements** — client_id, type, title, scope_notes, size (small | medium | large, nullable), price, currency, delivered_at, status (lead | in_progress | delivered | cancelled)
+**engagements** — client_id, type, title, scope_notes, size (small | medium | large, nullable), price, currency, delivered_at, status (lead | offer_sent | in_progress | delivered | cancelled | lost), follow_up_at (offers only). lead, offer_sent and lost are offers: never counted as money
 **servers** — name, provider, ip, region, monthly_cost, cost_currency, notes
 **assets** — client_id, engagement_id?, kind, name, url, server_id?, provider, status (active | suspended | expired), notes
 **renewals** — name, vendor, client_id?, asset_id?, engagement_id?, server_id?, renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle, active, notes
@@ -420,7 +420,7 @@ Each notification is created once per item per cycle (unique key), so there are 
   - Only the three partners' emails can log in; each partner can change their own, confirmed by a code sent to the new address. Any other email gets the same neutral response.
 - **Passkey (WebAuthn)** is offered after the first successful login, per device, which enables Face ID on iOS. Requires HTTPS on the real domain and iOS 16+.
 - **Sessions** use an httpOnly, secure, SameSite=Lax cookie. The token is stored only as a hash, the session lasts 90 days with sliding renewal, and sessions can be revoked from Settings.
-- All routes are behind auth. There are no public pages. `robots.txt` disallows everything, every response carries `X-Robots-Tag: noindex`, and there is no analytics.
+- All routes are behind auth, checked in every page and action, not only in the layout. The one public page is a client's private link (Phase 9), on its own subdomain. `robots.txt` disallows everything, every response carries `X-Robots-Tag: noindex`, and there is no analytics.
 - **Secrets** live only in `.env` on the server. Never in the repo or the client bundle.
 - **Backups:**
   - A nightly `pg_dump` goes to off-server storage with 30-day retention.
@@ -509,23 +509,24 @@ These can be started in any order, at any time after v1. The questions in each a
 - A PDF for a closed month: revenue, expenses, treasury, and the partner's own share, payouts and balance. Partner accounts stay private (§4.10), so each partner can only produce their own.
 - **Done when:** the PDF's figures match the month close and the partner's account to the piaster.
 
-**Phase 8 — possible clients**
+**Phase 8 — possible clients** (built 2026-12-23)
 - Follow a person from first contact to price offer to agreed or lost, with the offered price and the next follow-up date. The engagement status `lead` already exists (§5); build on it.
 - An agreed offer becomes an engagement without retyping. An offer never counts as revenue.
-- Question: which steps do the partners really go through?
+- Steps (decided 2026-12-23): contacted → offer sent → agreed or lost.
 - **Done when:** an offer can be followed to an engagement, and the follow-ups due today are listed.
 
-**Phase 9 — client link**
+**Phase 9 — client link** (built 2026-12-23)
 - A private link for one client that shows their invoices and upcoming renewals. Read-only, with no login, and it can be switched off at any time. It never shows costs, margins, notes or other clients.
 - This changes §13, which leaves a client portal out of v1. It is the first page people outside the company can open, so it needs its own security review.
-- Questions: does the link expire, and what exactly may a client see?
+- Decided 2026-12-23: the link works for one year. The client sees issued and paid invoices with what is left, the PDF of each, upcoming renewals with the price they pay, and their payments (date and amount).
+- It lives on its own subdomain (`CLIENT_URL`, `my.digitivaa.com` until the partners pick a name), apart from the app's. That address serves these pages and nothing else, and the app's address never serves them.
 - **Done when:** a client opens their link on a phone and sees only their own rows, and a switched-off link shows nothing.
 
 ---
 
 ## 13. Out of scope for v1
 
-Client portal and client logins (a read-only link is proposed as Phase 9) · online payments · native apps · inventory · multi-branch · payroll (salaries are recorded as expenses only) · accounting-system integration · automatic bank import · integration with the removed Digitiva Panel.
+Client portal and client logins (a read-only link came after v1, as Phase 9) · online payments · native apps · inventory · multi-branch · payroll (salaries are recorded as expenses only) · accounting-system integration · automatic bank import · integration with the removed Digitiva Panel.
 
 ---
 

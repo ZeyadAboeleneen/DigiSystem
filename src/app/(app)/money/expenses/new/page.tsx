@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -15,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ cycle?: string; server?: string; back?: string }> }) {
+  await requirePartner();
   const sp = await searchParams;
   const { t, lang } = await getI18n();
   const back = safeBack(sp.back, "/money");

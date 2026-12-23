@@ -3,6 +3,7 @@ import type { Dict } from "@/i18n/en";
 import { categoryName, listCategories } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { formatDate, type Lang } from "@/lib/format";
+import { JOB_STATUS, OFFER_OPEN } from "@/lib/schemas";
 
 // Option lists for the money forms, in the current language.
 
@@ -22,9 +23,12 @@ export async function clientOptions(): Promise<Opt[]> {
   return clients.map((c) => ({ value: c.id, label: c.name }));
 }
 
-export async function engagementOptions(clientId?: string): Promise<Opt[]> {
+/** Sold jobs. Only a contract may also be written for an offer that isn't agreed yet. */
+export async function engagementOptions(clientId?: string, withOffers = false): Promise<Opt[]> {
   const rows = await db.engagement.findMany({
-    where: clientId ? { clientId } : { status: { in: ["in_progress", "delivered"] } },
+    where: clientId
+      ? { clientId, status: { in: withOffers ? [...JOB_STATUS, ...OFFER_OPEN] : [...JOB_STATUS] } }
+      : { status: { in: ["in_progress", "delivered"] } },
     orderBy: { occurredOn: "desc" },
     include: { client: { select: { name: true } } },
     take: 200,

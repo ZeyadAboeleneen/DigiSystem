@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Lock } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Amount, MoneyRow } from "@/components/money";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Every month from the first recorded money to last month, newest first, with its status. */
 export default async function ClosesPage() {
+  await requirePartner();
   const { t, lang } = await getI18n();
   const ct = t.money.close;
   const [firstPayment, firstExpense, closes] = await Promise.all([

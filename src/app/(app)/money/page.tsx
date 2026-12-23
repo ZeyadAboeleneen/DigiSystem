@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeftRight, BarChart3, FileText, Landmark, Lock, Users, Wallet, Zap } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Amount, DeletedNotice, MoneyBar, MoneyRow, MonthSwitcher } from "@/components/money";
 import { Badge, Card, Empty, Notice, SectionTitle, PageHeader, PrimaryLink } from "@/components/ui";
 import { withCategories } from "@/lib/categories";
@@ -16,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ m?: string; deleted?: string; error?: string }> }) {
+  await requirePartner();
   const sp = await searchParams;
   const { t: base, lang } = await getI18n();
   const t = await withCategories(base, lang);

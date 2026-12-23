@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { saveRenewal } from "@/lib/actions";
@@ -9,6 +10,7 @@ import { openCycle } from "@/lib/renewals";
 import { renewalChoices } from "../../choices";
 
 export default async function EditRenewalPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const t = await getDict();
   const renewal = await db.renewal.findUnique({ where: { id } }).catch(() => null);

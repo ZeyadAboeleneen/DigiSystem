@@ -13,6 +13,7 @@ import { pi, walletBalance } from "@/lib/money";
 import { categoryLabel } from "@/lib/money-data";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requirePartner();
   const w = await db.wallet.findUnique({ where: { id: (await params).id }, select: { name: true } }).catch(() => null);
   return { title: w?.name ?? "—" };
 }

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { InvoiceForm } from "@/components/invoice-form";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -8,6 +9,7 @@ import { getI18n } from "@/lib/i18n";
 import { invoiceFormData } from "../../form-data";
 
 export default async function EditInvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const { t, lang } = await getI18n();
   const inv = await db.invoice

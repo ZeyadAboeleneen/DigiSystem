@@ -51,6 +51,11 @@ export function notificationText(
         title: fmt(k.clientQuiet, { name: s(d.name) }),
         body: fmt(k.clientQuietBody, { days: Number(d.days ?? 90) }),
       };
+    case "follow_up":
+      return {
+        title: fmt(k.followUp, { client: s(d.client) }),
+        body: [s(d.title), Number(d.price) > 0 ? money(d.price, d.currency) : ""].filter(Boolean).join(" — "),
+      };
     case "month_not_closed":
       return {
         title: fmt(k.monthNotClosed, { month: formatMonth(s(d.month), lang) }),

@@ -53,7 +53,9 @@ export const CURRENCIES = ["EGP", "USD"] as const;
 export const CLIENT_STATUS = ["active", "paused", "archived"] as const;
 export const ENGAGEMENT_TYPES = ["website", "system", "both", "invitation", "other"] as const;
 export const ENGAGEMENT_SIZES = ["small", "medium", "large"] as const;
-export const ENGAGEMENT_STATUS = ["lead", "in_progress", "delivered", "cancelled"] as const;
+/** Sold work. The other two groups are offers (spec Phase 8) and never count as money. */
+export const JOB_STATUS = ["in_progress", "delivered", "cancelled"] as const;
+export const OFFER_OPEN = ["lead", "offer_sent"] as const;
 export const ASSET_KINDS = ["website", "system", "domain", "subscription", "other"] as const;
 export const ASSET_STATUS = ["active", "suspended", "expired"] as const;
 export const RENEWED_BY = ["digitiva", "client"] as const;
@@ -104,11 +106,34 @@ export const engagementSchema = z.object({
     .transform((v) => (v === "" ? null : (v as (typeof ENGAGEMENT_SIZES)[number]))),
   price: money,
   currency: oneOf(CURRENCIES),
-  status: oneOf(ENGAGEMENT_STATUS),
+  status: oneOf(JOB_STATUS),
   deliveredAt: optDay,
   occurredOn: day,
   scopeNotes: opt(4000),
 });
+
+/** A possible client's offer. Its price may wait until an offer is really sent. */
+export const offerSchema = z
+  .object({
+    clientId: optId,
+    clientName: opt(120).optional().default(null),
+    clientPhone: opt(40)
+      .transform((v) => (v ? normalizeNumber(v) : v))
+      .optional()
+      .default(null),
+    type: oneOf(ENGAGEMENT_TYPES),
+    title: req(160),
+    size: engagementSchema.shape.size,
+    price: z
+      .string()
+      .transform((v) => normalizeNumber(v) || "0")
+      .refine((v) => MONEY.test(v), { error: "invalid_amount" }),
+    currency: oneOf(CURRENCIES),
+    status: oneOf(OFFER_OPEN),
+    followUpAt: optDay,
+    scopeNotes: opt(4000),
+  })
+  .refine((v) => v.status === "lead" || Number(v.price) > 0, { error: "offer_price", path: ["price"] });
 
 export const serverSchema = z.object({
   name: req(120),

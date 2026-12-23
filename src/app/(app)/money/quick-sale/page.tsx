@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { formLabels, quickSaleFields } from "@/lib/fields";
@@ -12,6 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function QuickSalePage() {
+  await requirePartner();
   const t = await getDict();
   const [wallets, clients] = await Promise.all([activeWallets(), clientOptions()]);
   return (

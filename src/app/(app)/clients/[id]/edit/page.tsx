@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm } from "@/components/smart-form";
 import { PageHeader } from "@/components/ui";
 import { saveClient } from "@/lib/actions";
@@ -7,6 +8,7 @@ import { clientFields, formLabels } from "@/lib/fields";
 import { getDict } from "@/lib/i18n";
 
 export default async function EditClientPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const t = await getDict();
   const client = await db.client.findUnique({ where: { id } }).catch(() => null);

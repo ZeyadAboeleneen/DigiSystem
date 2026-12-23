@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requirePartner } from "@/lib/auth";
 import { SmartForm, type FieldDef } from "@/components/smart-form";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -16,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const show = (n: number) => String(Number(n.toFixed(2)));
 
 export default async function SharesPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  await requirePartner();
   const { t, lang } = await getI18n();
   const st = t.money.shares;
   const saved = (await searchParams).saved;

@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
-import { Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Handshake, Plus, Search } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { RecentClients } from "@/components/recent-clients";
 import { Badge, Card, Empty, PageHeader, PrimaryLink, RowLink } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmt, formatMoney } from "@/lib/format";
 import { clientOutstanding } from "@/lib/money";
 import { getDict, getI18n } from "@/lib/i18n";
+import { JOB_STATUS, OFFER_OPEN } from "@/lib/schemas";
 import { searchTokens } from "@/lib/text";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,20 +16,23 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  await requirePartner();
   const { t, lang } = await getI18n();
   const q = ((await searchParams).q ?? "").slice(0, 80);
   const tokens = searchTokens(q);
 
-  const [clients, all] = await Promise.all([
+  const [clients, all, openOffers] = await Promise.all([
     db.client.findMany({
       where: tokens.length ? { AND: tokens.map((tok) => ({ searchText: { contains: tok } })) } : undefined,
       orderBy: [{ status: "asc" }, { name: "asc" }],
-      include: { _count: { select: { engagements: true } } },
+      include: { engagements: { select: { status: true } } },
       take: 200,
     }),
     q ? Promise.resolve([]) : db.client.findMany({ select: { id: true, name: true } }),
+    db.engagement.count({ where: { status: { in: [...OFFER_OPEN] } } }),
   ]);
   const owed = await clientOutstanding(clients.map((c) => c.id));
+  const jobs = (c: (typeof clients)[number]) => c.engagements.filter((e) => (JOB_STATUS as readonly string[]).includes(e.status)).length;
   const owedText = (id: string) => {
     const o = owed.get(id);
     if (!o) return null;
@@ -65,6 +71,18 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           </p>
         </form>
 
+        {!q && (
+          <Link
+            href="/offers"
+            className="flex min-h-14 items-center gap-3 rounded-[var(--radius-card)] border border-line/80 bg-surface/90 px-4 py-2.5 transition active:scale-[0.99]"
+          >
+            <Handshake size={18} aria-hidden className="shrink-0 text-green-tint" />
+            <span className="flex-1 text-sm font-bold">{t.offers.title}</span>
+            {openOffers > 0 && <Badge tone="info">{openOffers}</Badge>}
+            <ChevronRight size={18} aria-hidden className="text-muted rtl:rotate-180" />
+          </Link>
+        )}
+
         {!q && <RecentClients clients={all} title={t.clients.recent} />}
 
         <Card>
@@ -82,11 +100,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{c.name}</p>
                       <p className="truncate text-xs text-muted">
-                        {[c.company, fmt(t.clients.engagementsCount, { n: c._count.engagements })].filter(Boolean).join(" · ")}
+                        {[c.company, fmt(t.clients.engagementsCount, { n: jobs(c) })].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <span className="flex shrink-0 items-center gap-2">
                       {owedText(c.id) && <span className="text-sm font-bold text-warn">{owedText(c.id)}</span>}
+                      {c.status === "active" && jobs(c) === 0 && c.engagements.length > 0 && <Badge tone="info">{t.offers.possible}</Badge>}
                       {c.status !== "active" && (
                         <Badge tone={c.status === "archived" ? "neutral" : "warn"}>{t.enums.clientStatus[c.status]}</Badge>
                       )}

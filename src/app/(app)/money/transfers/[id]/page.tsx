@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePartner } from "@/lib/auth";
 import { DeleteButton } from "@/components/money";
 import { SmartForm } from "@/components/smart-form";
 import { Notice, PageHeader } from "@/components/ui";
@@ -10,6 +11,7 @@ import { saveTransfer } from "@/lib/money-actions";
 import { activeWallets } from "@/lib/money-data";
 
 export default async function EditTransferPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePartner();
   const { id } = await params;
   const t = await getDict();
   const x = await db.transfer.findUnique({ where: { id }, include: { fromWallet: true, toWallet: true } }).catch(() => null);

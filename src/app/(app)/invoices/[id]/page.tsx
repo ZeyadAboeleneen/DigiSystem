@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Ban, FileText, Pencil, Plus, RotateCcw } from "lucide-react";
+import { requirePartner } from "@/lib/auth";
 import { Amount, MoneyRow } from "@/components/money";
 import { WhatsappCard } from "@/components/whatsapp-card";
 import { Badge, Card, Empty, Notice, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
@@ -15,6 +16,7 @@ import { latestFx, pi } from "@/lib/money";
 import { whatsappLinks } from "@/lib/whatsapp";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requirePartner();
   const inv = await db.invoice.findUnique({ where: { id: (await params).id }, select: { number: true } }).catch(() => null);
   return { title: inv?.number ?? "—" };
 }
@@ -26,6 +28,7 @@ export default async function InvoicePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ done?: string; error?: string }>;
 }) {
+  await requirePartner();
   const { id } = await params;
   const sp = await searchParams;
   const { t, lang } = await getI18n();

@@ -4,7 +4,7 @@ Not deployed yet. This is the runbook for that day; the 2026 data is imported ri
 The address is **os.digitivaa.com** and login codes are sent from **digitivaa@gmail.com** (decided 2026-12-22).
 
 Before starting, the partners do two things themselves:
-1. **DNS:** the domain's DNS is at Hostinger. Add an `A` record: name `os`, value = the server's IP. Check with `nslookup os.digitivaa.com`; certbot fails until it resolves.
+1. **DNS:** the domain's DNS is at Hostinger. Add an `A` record: name `os`, value = the server's IP. Check with `nslookup os.digitivaa.com`; certbot fails until it resolves. Add a second `A` record the same way, name `my`, for the clients' private links (`my.digitivaa.com`).
 2. **Gmail App Password:** on digitivaa@gmail.com, turn on 2-Step Verification, then create an App Password at myaccount.google.com/apppasswords. It is typed into `.env` on the server only. The normal Gmail password does not work.
 
 What runs: two containers (the app and its own Postgres 16) from `deploy/docker-compose.yml`, behind the
@@ -35,6 +35,7 @@ Fill in `.env`:
 | `PARTNERS` | the three partners' **real** emails |
 | `AUTH_SECRET` | `openssl rand -hex 32` |
 | `APP_URL` | `https://os.digitivaa.com` exactly. Passkeys break if this is wrong |
+| `CLIENT_URL` | `https://my.digitivaa.com`: the clients' own address, for their private links. Must differ from `APP_URL`. Empty turns the links off |
 | `SMTP_HOST`, `SMTP_PORT` | `smtp.gmail.com`, `465` |
 | `SMTP_USER` | `digitivaa@gmail.com` |
 | `SMTP_PASS` | the Gmail App Password, 16 letters without spaces |
@@ -55,7 +56,8 @@ curl -sI http://127.0.0.1:3100/login | head -1                           # 200
 ## 3. nginx and HTTPS
 
 Follow the four steps at the top of `deploy/nginx-digitiva-os.conf` (subdomain, copy, certbot, `nginx -t`
-then reload). If `nginx -t` fails, do not reload: fix or remove the new file only.
+then reload). The clients' address (`my.digitivaa.com`) needs its own certificate too. Check it:
+`curl -sI https://my.digitivaa.com/login | head -1` must say 404. If `nginx -t` fails, do not reload: fix or remove the new file only.
 
 ## 4. Backups (before any real data goes in)
 
