@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/smart-form";
 import { requirePartner } from "@/lib/auth";
-import { renderContract, templateFieldList } from "@/lib/contracts";
+import { contractValues, renderContract, templateFieldList } from "@/lib/contracts";
 import { db } from "@/lib/db";
 import { fieldError, failed, validate } from "@/lib/form";
 import { parseDay, todayCairo } from "@/lib/format";
@@ -151,18 +151,13 @@ export async function generateContract(templateId: string, clientId: string, _pr
   ]);
   if (!template || !client) return failed(values, "not_found");
 
-  const errors: Record<string, string> = {};
-  const filled: Record<string, string> = {};
-  for (const f of templateFieldList(template.body)) {
-    const value = (values[`f_${f.key}`] ?? "").trim().slice(0, 2000);
-    if (!value && !f.optional) errors[`f_${f.key}`] = "required";
-    filled[f.key] = value;
-  }
+  const typed = Object.fromEntries(templateFieldList(template.body).map((f) => [f.key, (values[`f_${f.key}`] ?? "").trim().slice(0, 2000)]));
+  const { values: filled, errors } = contractValues(template.body, typed);
   const engagementId = values.engagementId && /^[0-9a-f-]{36}$/i.test(values.engagementId) ? values.engagementId : null;
   if (Object.keys(errors).length) {
     const { getDict } = await import("@/lib/i18n");
     const t = await getDict();
-    return { errors: Object.fromEntries(Object.entries(errors).map(([k, e]) => [k, (t.errors as Record<string, string>)[e]])), values };
+    return { errors: Object.fromEntries(Object.entries(errors).map(([k, e]) => [`f_${k}`, (t.errors as Record<string, string>)[e]])), values };
   }
 
   let contractId: string;

@@ -67,8 +67,14 @@ export function logoDataUrl() {
   return existsSync(p) ? `data:image/webp;base64,${readFileSync(p).toString("base64")}` : "";
 }
 
+/** Printed at the bottom of every page of an Arabic contract: both signatures and the page number. */
+const signedFooter = () => `<style>${embeddedFonts()}</style>
+<div dir="rtl" style="width:100%;margin:0 14mm;padding-top:4px;border-top:1px solid #E3E8EF;display:flex;justify-content:space-between;font-family:'Cairo','Poppins',sans-serif;font-size:8px;color:#4a5468">
+<span>توقيع الطرف الأول: ............</span><span>صفحة <span class="pageNumber"></span> من <span class="totalPages"></span></span><span>توقيع الطرف الثاني: ............</span></div>`;
+
 /** HTML document → PDF bytes (A4). */
 export async function renderPdf(html: string) {
+  const signed = html.includes('<html lang="ar"') && html.includes('<div class="contract">');
   const b = await browser();
   const page = await b.newPage();
   try {
@@ -76,7 +82,8 @@ export async function renderPdf(html: string) {
     await page.route("**/*", (route) => (route.request().url().startsWith("data:") ? route.continue() : route.abort()));
     await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    return await page.pdf({ format: "A4", printBackground: true, margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" } });
+    const footer = signed ? { displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: signedFooter() } : {};
+    return await page.pdf({ ...footer, format: "A4", printBackground: true, margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" } });
   } finally {
     await page.close();
   }

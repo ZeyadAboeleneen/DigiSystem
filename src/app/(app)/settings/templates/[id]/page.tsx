@@ -26,7 +26,7 @@ export default async function EditTemplatePage({ params }: { params: Promise<{ i
           <ul className="flex flex-wrap gap-2 text-xs">
             {blanks.map((b) => (
               <li key={b.key} dir="auto" className="rounded-full bg-surface-2 px-2.5 py-1">
-                {b.label}
+                {b.key === "period" ? t.contracts.period : b.label}
               </li>
             ))}
           </ul>

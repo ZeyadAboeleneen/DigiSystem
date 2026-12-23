@@ -219,7 +219,7 @@ One screen with a period picker: this month / this year / all time / custom rang
 ### 4.12 Invoices, receipts and contracts
 - **Invoices:** number (`DGV-YYYY-NNNN`, the counter restarts each year and is never reused), client, engagement and/or renewal cycle, lines, currency, issued_at, due_at, status (draft | issued | paid | void). "Paid" means the payments linked to the invoice cover its total.
 - **Receipts** are generated per payment.
-- **Contracts** have their own section: a library of templates, the ability to generate a contract for a client from a template, store the generated PDF, and upload the signed copy. Status: draft | sent | signed. The first template is the existing DigiSpace license contract, with its blanks turned into fields.
+- **Contracts** have their own section: a library of templates, the ability to generate a contract for a client from a template, store the generated PDF, and upload the signed copy. Status: draft | sent | signed. The first template is the existing DigiSpace license contract, with its blanks turned into fields. Price, amount paid, payment terms and subscription period vary per client; what is left and the amounts in words are worked out from them, and the lines about a remainder appear only when there is one.
 - PDFs are rendered from HTML by headless Chromium, using the Cairo and Poppins fonts. This is needed for correct Arabic shaping.
 - Nothing is sent automatically; the user downloads and sends it.
 

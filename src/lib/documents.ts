@@ -65,6 +65,45 @@ td{padding:9px 10px;border-bottom:1px solid #E3E8EF;vertical-align:top}
 .contract h1,.contract h2,.contract h3{color:#156FAC}
 .contract h2{font-size:13pt;margin:18px 0 6px}
 .contract p{margin:0 0 8px}
+.contract .center{text-align:center}
+.contract h1.center{color:#0D1426}
+.contract .pill{display:inline-block;background:#EEF4FA;color:#156FAC;border-radius:99px;padding:0 14px;font-size:10pt;font-weight:400}
+.contract .fill{font-weight:700}
+.contract .fill:empty{display:inline-block;min-width:110px;border-bottom:1px dotted #5b6477}
+.contract .fill.wide:empty{min-width:200px}
+.contract ol{margin:0 0 8px;padding-inline-start:22px}
+.contract li::marker{color:#156FAC;font-weight:700}
+.contract h2{break-after:avoid}
+.contract h2 i{display:inline-flex;align-items:center;justify-content:center;width:23px;height:25px;margin-inline-end:8px;background:#156FAC;color:#fff;font-style:normal;font-size:9.5pt;line-height:1;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.contract h2 i.dot{background:#1BA556}
+.contract th{background:#0D1426;color:#fff;font-weight:400;font-size:10pt}
+.contract td{padding:5px 10px}
+.contract td b{color:#156FAC}
+.contract small{color:#5b6477}
+.contract tr,.contract li,.contract .parties>div{break-inside:avoid}
+.contract .parties{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:8px 0 12px}
+.contract .parties>div{border:1px solid #E3E8EF;border-top:3px solid #156FAC;border-radius:8px;padding:8px 14px}
+.contract .parties>.second{border-top-color:#1BA556}
+.contract .parties h3{margin:0 0 4px;font-size:12pt;display:flex;justify-content:space-between;align-items:center}
+.contract .parties .second h3{color:#1BA556}
+.contract .signatures{break-inside:avoid;margin-top:18px}
+.contract .signatures h3{justify-content:flex-start;gap:6px}
+.contract .signatures .fill:empty{min-width:180px}
+/* <div class="compact"> in a template: a long contract on fewer pages. */
+body:has(.compact) .head{padding-bottom:8px;margin-bottom:8px}
+body:has(.compact) .head img{height:38px}
+.contract .compact{font-size:9.6pt;line-height:1.6}
+.contract .compact p,.contract .compact ol{margin-bottom:3px}
+.contract .compact h1{font-size:17pt;line-height:1.4}
+.contract .compact h2{font-size:10.8pt;color:#0D1426;margin:6px 0 1px}
+.contract .compact h2 i{width:19px;height:21px;font-size:8pt}
+.contract .compact h3{font-size:10.8pt;margin-bottom:0}
+.contract .compact .pill{font-size:8.8pt}
+.contract .compact table{margin:3px 0 5px}
+.contract .compact th,.contract .compact td{padding:2px 10px}
+.contract .compact .parties{margin:5px 0 6px}
+.contract .compact .parties>div{padding:5px 12px}
+.contract .compact .signatures p{margin:6px 0}
 .sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
 .sign div{border-top:1px solid #0D1426;padding-top:6px;font-size:10pt}
 </style>

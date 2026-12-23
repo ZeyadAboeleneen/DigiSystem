@@ -4,6 +4,7 @@ import { FileSignature } from "lucide-react";
 import { requirePartner } from "@/lib/auth";
 import { SmartForm, type FieldDef } from "@/components/smart-form";
 import { Card, Empty, PageHeader, RowLink, SectionTitle } from "@/components/ui";
+import { isAmount, PERIODS } from "@/lib/contract-values";
 import { knownValues, templateFieldList } from "@/lib/contracts";
 import { db } from "@/lib/db";
 import { generateContract } from "@/lib/doc-actions";
@@ -23,7 +24,7 @@ export default async function NewContractPage({
 }: {
   searchParams: Promise<{ client?: string; template?: string; engagement?: string }>;
 }) {
-  await requirePartner();
+  const me = await requirePartner();
   const sp = await searchParams;
   const { t } = await getI18n();
   const c = t.contracts;
@@ -64,8 +65,10 @@ export default async function NewContractPage({
     );
   }
 
-  const engagementId = sp.engagement && UUID.test(sp.engagement) ? sp.engagement : null;
-  const [known, engagements] = await Promise.all([knownValues(client.id, engagementId), engagementOptions(client.id, true)]);
+  const engagements = await engagementOptions(client.id, true);
+  // A client with one job: the contract is for it, so its price and subscription are filled in.
+  const engagementId = engagements.find((o) => o.value === sp.engagement)?.value ?? (engagements.length === 1 ? engagements[0].value : null);
+  const known = await knownValues(client.id, engagementId, me.id);
   const fields: FieldDef[] = [
     { name: "title", label: c.titleField, type: "text", defaultValue: `${template.name} — ${client.name}` },
     ...(engagements.length
@@ -74,9 +77,11 @@ export default async function NewContractPage({
     ...templateFieldList(template.body).map(
       (f): FieldDef => ({
         name: `f_${f.key}`,
-        label: f.label,
-        optional: f.optional,
-        type: f.key.includes("terms") || f.key.includes("address") ? "textarea" : "text",
+        label: f.key === "period" ? c.period : f.label,
+        optional: f.optional || !!f.when,
+        hint: f.when && f.when !== f.key ? c.whenLeft : undefined,
+        type: f.key === "period" ? "select" : isAmount(f.key) ? "money" : f.key.includes("terms") || f.key.includes("address") ? "textarea" : "text",
+        options: f.key === "period" ? PERIODS.map((p) => ({ value: p, label: t.renewals.sub.every[p] })) : undefined,
         defaultValue: known[f.key] ?? "",
       }),
     ),
