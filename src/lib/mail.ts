@@ -20,6 +20,8 @@ export async function sendLoginCode(to: string, code: string) {
     host,
     port,
     secure: port === 465,
+    // Other ports start unencrypted: never send the password unless the connection turns secure.
+    requireTLS: port !== 465,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 
