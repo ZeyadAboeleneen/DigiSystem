@@ -27,6 +27,9 @@ export default async function Page() {
         clear: d.clear,
         chips: d.chips,
         errors: d.errors,
+        topics: d.topics,
+        teach: d.teach,
+        saved: d.questions.link,
       }}
     />
   );

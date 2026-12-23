@@ -1,11 +1,13 @@
 "use server";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePartner } from "@/lib/auth";
 import { localAnswer } from "@/lib/divo-local";
 import { divoTools, runDivoTool } from "@/lib/divo-tools";
-import { MOODS, type DivoReply, type DivoTurn, type Mood } from "@/lib/divo-shared";
+import { db } from "@/lib/db";
+import { MOODS, TEACHABLE, type DivoReply, type DivoTurn, type Mood } from "@/lib/divo-shared";
 import { todayCairo } from "@/lib/format";
 
 // DIVO (ديڤو), the assistant (spec §4.14). Without ANTHROPIC_API_KEY he answers by himself
@@ -43,9 +45,55 @@ function splitMood(raw: string): { text: string; mood: Mood } {
   return { text: (m ? raw.slice(m[0].length) : raw).replace(/\[\[mood:[a-z]+\]\]/g, "").trim(), mood };
 }
 
+/** Keep the question, never the answer (answers hold money). A failure here must not cost the partner the answer. */
+async function remember(me: { id: string }, text: string, engine: "self" | "model", topic: string | null) {
+  try {
+    return (await db.divoQuestion.create({ data: { partnerId: me.id, text, engine, topic }, select: { id: true } })).id;
+  } catch (e) {
+    console.error("divo: question not saved", e);
+    return undefined;
+  }
+}
+
+const correction = z.object({ id: z.uuid(), topic: z.enum(TEACHABLE) });
+
+/** "I meant this": he remembers what the question means, and answers it again. Only the asker can correct it. */
+export async function teachDivo(id: string, topic: string): Promise<DivoReply> {
+  const me = await requirePartner();
+  const v = correction.safeParse({ id, topic });
+  if (!v.success) return { ok: false, reason: "failed", mood: "error" };
+  try {
+    const { count } = await db.divoQuestion.updateMany({ where: { id: v.data.id, partnerId: me.id }, data: { taughtAs: v.data.topic } });
+    const row = count ? await db.divoQuestion.findUnique({ where: { id: v.data.id } }) : null;
+    if (!row) return { ok: false, reason: "failed", mood: "error" };
+    revalidatePath("/divo/questions");
+    const { topic: _, ...reply } = await localAnswer([{ role: "user", text: row.text }], me);
+    return reply.ok ? { ...reply, id: row.id } : reply;
+  } catch (e) {
+    console.error("divo: teaching failed", e);
+    return { ok: false, reason: "failed", mood: "error" };
+  }
+}
+
+/** The same correction, from the list of questions. */
+export async function correctQuestion(id: string, topic: string) {
+  await teachDivo(id, topic);
+}
+
+/** Deleting a question also makes him forget what it taught him. */
+export async function deleteQuestion(id: string) {
+  const me = await requirePartner();
+  if (z.uuid().safeParse(id).success) await db.divoQuestion.deleteMany({ where: { id, partnerId: me.id } });
+  revalidatePath("/divo/questions");
+}
+
 async function byHimself(turns: DivoTurn[], me: { id: string }): Promise<DivoReply> {
   try {
-    return await localAnswer(turns, me);
+    const { topic, ...reply } = await localAnswer(turns, me);
+    if (!reply.ok) return reply;
+    const id = await remember(me, turns.at(-1)!.text, "self", topic);
+    // Small talk needs no correcting.
+    return { ...reply, lost: topic === null, id: ["hello", "thanks", "who"].includes(topic ?? "") ? undefined : id };
   } catch (e) {
     console.error("divo failed", e);
     return { ok: false, reason: "failed", mood: "error" };
@@ -95,6 +143,7 @@ export async function askDivo(history: DivoTurn[]): Promise<DivoReply> {
           .join("\n")
           .trim();
         if (!text) return { ok: false, reason: "failed", mood: "error" };
+        await remember(me, parsed.data.at(-1)!.text, "model", null);
         return { ok: true, ...splitMood(text) };
       }
 

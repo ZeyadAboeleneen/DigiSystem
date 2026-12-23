@@ -160,8 +160,26 @@ model Partner {
   expensesPaid      Expense[]         @relation("ExpensePaidBy")
   treasuryMoves     TreasuryMove[]
   auditLog          AuditLog[]
+  divoQuestions     DivoQuestion[]
 
   @@map("partners")
+}
+
+/// What a partner asked DIVO. Only they can see it; what they teach him helps everyone.
+model DivoQuestion {
+  id        String   @id @default(uuid()) @db.Uuid
+  partnerId String   @map("partner_id") @db.Uuid
+  text      String
+  engine    String // "self" (divo-local.ts) or "model"
+  topic     String? // what he took it to mean; null when he didn't get it
+  taughtAs  String?  @map("taught_as") // what the partner said it means
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId, createdAt])
+  @@map("divo_questions")
 }
 
 model PartnerWeight {

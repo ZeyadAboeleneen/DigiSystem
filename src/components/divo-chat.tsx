@@ -1,9 +1,10 @@
 "use client";
 
 import { RotateCcw, SendHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { askDivo } from "@/lib/divo";
-import { MOODS, type DivoTurn, type Mood } from "@/lib/divo-shared";
+import { askDivo, teachDivo } from "@/lib/divo";
+import { MOODS, TEACHABLE, type Teachable, type DivoTurn, type Mood } from "@/lib/divo-shared";
 
 export type DivoLabels = {
   title: string;
@@ -17,9 +18,12 @@ export type DivoLabels = {
   clear: string;
   chips: string[];
   errors: { failed: string };
+  topics: Record<Teachable, string>;
+  teach: { ask: string; wrong: string; learned: string };
+  saved: string;
 };
 
-type Line = DivoTurn & { error?: boolean };
+type Line = DivoTurn & { error?: boolean; id?: string; lost?: boolean };
 
 const MIN_THINKING_MS = 450;
 const KEEP_TURNS = 20;
@@ -36,6 +40,7 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
   const [shown, setShown] = useState<Mood>("greeting");
   const [fade, setFade] = useState(false);
   const [text, setText] = useState("");
+  const [correcting, setCorrecting] = useState(false);
   const [pending, start] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -47,9 +52,10 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
     } catch {}
   }, []);
   useEffect(() => {
-    sessionStorage.setItem(STORE, JSON.stringify(lines.slice(-KEEP_TURNS)));
+    // Empty means not loaded yet; a cleared chat is removed in reset().
+    if (lines.length) sessionStorage.setItem(STORE, JSON.stringify(lines.slice(-KEEP_TURNS)));
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [lines, pending]);
+  }, [lines, pending, correcting]);
 
   // Face swap with a short fade; skipped when the user asks for less motion.
   useEffect(() => {
@@ -69,6 +75,7 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
     const history: Line[] = [...lines, { role: "user", text: q }];
     setLines(history);
     setText("");
+    setCorrecting(false);
     setMood("thinking");
     start(async () => {
       const began = Date.now();
@@ -76,11 +83,30 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
       const wait = MIN_THINKING_MS - (Date.now() - began);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       setMood(reply.mood);
-      setLines((l) => [...l, reply.ok ? { role: "assistant", text: reply.text } : { role: "assistant", text: labels.errors[reply.reason], error: true }]);
+      setLines((l) => [...l, reply.ok ? { role: "assistant", text: reply.text, id: reply.id, lost: reply.lost } : { role: "assistant", text: labels.errors[reply.reason], error: true }]);
     });
   };
 
+  // "That's not what I meant": he learns it and the wrong answer is replaced by the right one.
+  const teach = (id: string, topic: Teachable) => {
+    if (pending) return;
+    setMood("thinking");
+    start(async () => {
+      const reply = await teachDivo(id, topic);
+      setCorrecting(false);
+      setMood(reply.ok ? reply.mood : "error");
+      setLines((l) =>
+        reply.ok
+          ? l.map((x) => (x.id === id ? { role: "assistant", text: `${labels.teach.learned}\n\n${reply.text}`, id } : x))
+          : [...l, { role: "assistant", text: labels.errors.failed, error: true }],
+      );
+    });
+  };
+  const last = lines.at(-1);
+
   const reset = () => {
+    setCorrecting(false);
+    sessionStorage.removeItem(STORE);
     setLines([]);
     setMood("greeting");
   };
@@ -145,6 +171,26 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
         {lines.map((l, i) => (
           <Bubble key={i} role={l.role} text={l.text} error={l.error} />
         ))}
+        {!pending && last?.id && (
+          <div className="px-1">
+            {last.lost || correcting ? (
+              <>
+                <p className="mb-2 text-[13px] font-semibold">{labels.teach.ask}</p>
+                <div className="flex flex-wrap gap-2">
+                  {TEACHABLE.map((topic) => (
+                    <button key={topic} type="button" onClick={() => teach(last.id!, topic)} className="rounded-full border border-blue/50 bg-blue/10 px-3.5 py-2 text-[13px] font-semibold active:scale-[0.98]">
+                      {labels.topics[topic]}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <button type="button" onClick={() => setCorrecting(true)} className="min-h-10 text-xs font-semibold text-muted underline underline-offset-4">
+                {labels.teach.wrong}
+              </button>
+            )}
+          </div>
+        )}
         {pending && (
           <div className="flex gap-1 px-2 py-3" aria-hidden>
             {[0, 1, 2].map((d) => (
@@ -152,8 +198,12 @@ export function DivoChat({ labels, dir }: { labels: DivoLabels; dir: "ltr" | "rt
             ))}
           </div>
         )}
-        <p className="pt-2 text-center text-xs text-muted">{labels.readOnly}</p>
-        <div ref={endRef} />
+        <p className="pt-2 text-center text-xs text-muted">{labels.readOnly}{" "}
+          <Link href="/divo/questions" className="font-semibold text-blue-tint">
+            {labels.saved}
+          </Link>
+        </p>
+        <div ref={endRef} className="scroll-mb-44" />
       </div>
 
       <form

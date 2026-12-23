@@ -2,7 +2,7 @@ import "server-only";
 import { ar } from "@/i18n/ar";
 import { en } from "@/i18n/en";
 import { db } from "@/lib/db";
-import type { DivoReply, DivoTurn, Mood } from "@/lib/divo-shared";
+import { TEACHABLE, type DivoTurn, type DivoReply, type Mood, type Teachable } from "@/lib/divo-shared";
 import { divoData } from "@/lib/divo-tools";
 import { fmt, formatDate, formatMoney, formatMonth, parseDay, todayCairo, type Lang } from "@/lib/format";
 import type { Cycle, ENGAGEMENT_SIZES, ENGAGEMENT_TYPES } from "@/lib/schemas";
@@ -31,7 +31,7 @@ const INTENTS: [Intent, RegExp][] = [
   ["servers", /سيرفر|استضاف|\b(servers?|hosting)\b/],
   ["cash", /معانا|معنا|فلوسنا|الخزن|رصيد|محفظ|محافظ|انستا|فودافون|كاش|(عندنا|في) (كام|فلوس)|\b(cash|money|balance|treasury|wallets?|do we have)\b/],
   ["thanks", /شكرا|تسلم|\b(thanks|thank you)\b/],
-  ["hello", /^(اهلا|هاي|سلام|السلام|صباح|مساء|ازيك|عامل ايه|hi|hello|hey|good (morning|evening))/],
+  ["hello", /^(اهلا|هاي|سلام|السلام|صباح|مساء|ازيك|عامل ايه$|(hi|hello|hey|good (morning|evening))\b)/],
 ];
 
 /** Words that are part of asking, never part of a client's or a server's name. */
@@ -107,7 +107,34 @@ const iso = (v: string) => `\u2068${v}\u2069`;
 const fill = (template: string, vars: Record<string, string | number>) =>
   fmt(template, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "string" ? iso(v) : v])));
 
-export async function localAnswer(turns: DivoTurn[], me: Me): Promise<DivoReply> {
+/** The words that carry a question's meaning, for comparing it with one he was taught. */
+const wordsOf = (q: string) => new Set(q.split(" ").filter(Boolean).map((w) => (/^(ال|وال|بال)/.test(w) && w.length > 4 ? w.replace(/^(وال|بال|ال)/, "") : w)));
+
+/**
+ * What partners taught him. The same words always mean what they said; close wording counts only
+ * when nothing else explains the question. The newest correction wins.
+ */
+async function learned(q: string) {
+  const rows = await db.divoQuestion.findMany({ where: { taughtAs: { not: null } }, select: { text: true, taughtAs: true }, orderBy: { updatedAt: "desc" }, take: 500 });
+  const words = wordsOf(q);
+  let close: Teachable | null = null;
+  let best = 0.6;
+  for (const r of rows) {
+    const topic = TEACHABLE.find((x) => x === r.taughtAs);
+    const text = normalizeSearch(r.text);
+    if (!topic || !text) continue;
+    if (text === q) return { same: topic, close: topic };
+    const theirs = wordsOf(text);
+    const shared = [...theirs].filter((w) => words.has(w)).length;
+    const score = shared / (theirs.size + words.size - shared);
+    if (shared > 1 && (close ? score > best : score >= best)) [close, best] = [topic, score];
+  }
+  return { same: null, close };
+}
+
+export type LocalReply = DivoReply & { topic: string | null };
+
+export async function localAnswer(turns: DivoTurn[], me: Me): Promise<LocalReply> {
   const asked = turns.filter((t) => t.role === "user").map((t) => t.text);
   const raw = asked.at(-1) ?? "";
   const lang: Lang = /[\u0600-\u06FF]/.test(raw) ? "ar" : "en";
@@ -116,7 +143,8 @@ export async function localAnswer(turns: DivoTurn[], me: Me): Promise<DivoReply>
   const q = normalizeSearch(raw);
   const before = normalizeSearch(asked.at(-2) ?? "");
 
-  const say = (mood: Mood, ...lines: (string | null | false | undefined)[]): DivoReply => ({ ok: true, mood, text: lines.filter(Boolean).join("\n").replace(DOUBLE_DOT, "$1") });
+  let topic: string | null = null;
+  const say = (mood: Mood, ...lines: (string | null | false | undefined)[]): LocalReply => ({ ok: true, topic, mood, text: lines.filter(Boolean).join("\n").replace(DOUBLE_DOT, "$1") });
   const cash = (m: Money) => formatMoney(m.amount, m.currency, lang);
   const pounds = (n: number) => formatMoney(n, "EGP", lang);
   const both = (x: { EGP: number; USD: number }) => [x.EGP && pounds(x.EGP), x.USD && formatMoney(x.USD, "USD", lang)].filter(Boolean).join(" + ") || pounds(0);
@@ -125,16 +153,20 @@ export async function localAnswer(turns: DivoTurn[], me: Me): Promise<DivoReply>
   const list = <T,>(items: T[], line: (x: T) => string) => [...items.slice(0, SHOWN).map((x) => `• ${line(x)}`), items.length > SHOWN && fill(a.more, { n: items.length - SHOWN })];
 
   // "And last month?", "a big one?": a detail alone continues the question before it.
-  let intent = intentOf(q);
+  const taught = await learned(q);
+  let intent = taught.same ?? intentOf(q);
   let context = "";
   if (!intent) {
     const prior = intentOf(before);
     if ((prior === "month" || prior === "renewals") && whenOf(q)) intent = prior;
     if (prior === "price" && (typeOf(q) || sizeOf(q))) [intent, context] = [prior, before];
   }
+  // A question may open with a greeting; what he was taught says more than that.
+  if (!intent || intent === "hello" || intent === "thanks") intent = taught.close ?? intent;
+  topic = intent;
 
   /** A client named in the question. Each word must start a word of their name, so ordinary words don't match by accident. */
-  async function client(): Promise<DivoReply | null> {
+  async function client(): Promise<LocalReply | null> {
     const words = nameWords(q);
     // "لأحمد", "وأحمد", "بأحمد": try the word as typed, then without the letter joined to it.
     for (const tokens of [words, words.map((w) => (/^[لوب]/.test(w) && w.length > 3 ? w.slice(1) : w))]) {
@@ -145,6 +177,7 @@ export async function localAnswer(turns: DivoTurn[], me: Me): Promise<DivoReply>
         return tokens.every((w) => own.some((o) => o.startsWith(w) || o.startsWith(`ال${w}`)) || (/^\d{4,}$/.test(w) && c.phone?.includes(w)));
       });
       if (!found.length) continue;
+      topic = "client";
       const exact = found.filter((c) => normalizeSearch(c.name) === tokens.join(" "));
       if (found.length > 1 && exact.length !== 1) return say("thinking", a.which, ...found.map((c) => `• ${iso(c.name)}`), more_may_exist && a.whichMore);
       const c = exact[0] ?? found[0];
@@ -168,11 +201,14 @@ export async function localAnswer(turns: DivoTurn[], me: Me): Promise<DivoReply>
   }
 
   // A named client wins over the general question: "أحمد عليه كام" is about أحمد.
-  if (intent === null || intent === "owes" || intent === "renewals" || (intent === "price" && !typeOf(`${q} ${context}`))) {
+  if (!taught.same && (intent === null || intent === "owes" || intent === "renewals" || (intent === "price" && !typeOf(`${q} ${context}`)))) {
     const found = await client();
     if (found) return found;
   }
-  if ((intent === null || intent === "owes" || intent === "mine") && (await namesOtherPartner(q, me))) return say("confident", a.private);
+  if ((intent === null || intent === "owes" || intent === "mine") && (await namesOtherPartner(q, me))) {
+    topic = "private";
+    return say("confident", a.private);
+  }
 
   switch (intent) {
     case "who":
@@ -220,7 +256,7 @@ export async function localAnswer(turns: DivoTurn[], me: Me): Promise<DivoReply>
       let closed = false;
       for (const m of months) {
         const f = await divoData("month_summary", { month: m }, me);
-        if ("error" in f) return { ok: false, reason: "failed", mood: "error" };
+        if ("error" in f) return { ok: false, topic, reason: "failed", mood: "error" };
         // Whole piasters: pounds with decimals must not be added as they are.
         sum.revenue += Math.round(f.revenue.amount * 100);
         sum.expenses += Math.round(f.expenses.amount * 100);

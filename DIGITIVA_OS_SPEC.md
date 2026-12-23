@@ -230,6 +230,7 @@ When a new engagement is entered, the system compares it with past engagements o
 - A dedicated full-screen page in the app: a chat with DIVO, which reads the same database through a tool layer.
 - v1 is **read-only**: question answering only. Example questions: "how much do we have", "which renewals are due", "how much did we make this month", "who has not paid", "show me everything on server X", "suggest a price for a website like this one".
 - **He works without any AI company** (2026-12-23). With no `ANTHROPIC_API_KEY`, or when the model can't be reached, he recognises the usual questions by their words (cash, a month or year, who owes, renewals, servers, prices, counts, the asker's own account, a client by name) and answers from the same tools. Nothing leaves the server. What he doesn't recognise, he says so and shows what he can answer. The partners' long-term aim is a model of their own; it would replace the model call in `src/lib/divo.ts` and use the same tools.
+- **Questions are saved, and he learns from corrections** (2026-12-23). Each question is kept in `divo_questions` without its answer; a partner sees, corrects and deletes only their own (DIVO → "Your questions are saved"). When he doesn't understand, or the partner says "not what I meant", they pick the meaning: the same words then always mean that, and close wording does too when nothing else explains it. What one partner teaches works for all three, without showing them the question. Deleting the question makes him forget it. This is not AI training; it is the material for training a model later.
 - DIVO must answer from the database, never from assumption. If it does not know, it says so.
 - The character assets exist separately. v1 needs only the page and the tool layer, with DIVO's name and avatar in the header. The avatar is a compressed WebP, not the raw renders.
 
@@ -276,6 +277,7 @@ Every table has `id` (uuid), `created_at` (timestamptz, default now) and `update
 **auth_codes** — email, code_hash, expires_at, attempts, used_at
 **sessions** — partner_id, token_hash, user_agent, expires_at, last_seen_at
 **passkeys** — partner_id, credential_id, public_key, counter, transports, device_name
+**divo_questions** — partner_id, text, engine (self | model), topic?, taught_as?, created_at
 **audit_log** — partner_id, action, entity_type, entity_id, before (jsonb), after (jsonb), at
 **settings** — key (unique), value (jsonb). Keys: base_currency, business (name, address, phone, email, site), renewal_alert_days, invoice_prefix, overdue_grace_days.
 
