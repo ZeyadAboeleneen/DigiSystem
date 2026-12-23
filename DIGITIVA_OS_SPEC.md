@@ -229,6 +229,7 @@ When a new engagement is entered, the system compares it with past engagements o
 ### 4.14 DIVO
 - A dedicated full-screen page in the app: a chat with DIVO, which reads the same database through a tool layer.
 - v1 is **read-only**: question answering only. Example questions: "how much do we have", "which renewals are due", "how much did we make this month", "who has not paid", "show me everything on server X", "suggest a price for a website like this one".
+- **He works without any AI company** (2026-12-23). With no `ANTHROPIC_API_KEY`, or when the model can't be reached, he recognises the usual questions by their words (cash, a month or year, who owes, renewals, servers, prices, counts, the asker's own account, a client by name) and answers from the same tools. Nothing leaves the server. What he doesn't recognise, he says so and shows what he can answer. The partners' long-term aim is a model of their own; it would replace the model call in `src/lib/divo.ts` and use the same tools.
 - DIVO must answer from the database, never from assumption. If it does not know, it says so.
 - The character assets exist separately. v1 needs only the page and the tool layer, with DIVO's name and avatar in the header. The avatar is a compressed WebP, not the raw renders.
 

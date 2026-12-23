@@ -20,7 +20,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 | 1 — clients, engagements, servers, assets, renewals | Done |
 | 2 — money (wallets, payments, expenses, transfers, partners, treasury, month close, reports, quick sale) | Done. The 2026 import is built and tested; it runs on the server's database after deployment |
 | 3 — alerts and documents | Done and tested on a local database (2026-12-21). Push on the phone waits for deployment |
-| 4 — DIVO and price suggestions | Done; tools and price hints tested on a local database. **The chat itself not yet tried with a real API key** |
+| 4 — DIVO and price suggestions | Done. DIVO answers the usual questions by himself, with no AI key (2026-12-23). With a key he uses Claude; **that part is not yet tried with a real one** |
 | Passkeys (Face ID sign-in) | Built. Works only on `APP_URL`'s domain over HTTPS (or localhost); real Face ID test after deployment |
 | Look and motion (animated intro, new login, polish across the app) | Done 2026-12-22 and checked in the browser at phone size, English and Arabic. Not yet seen on a real phone |
 | Deployment to the server | Not done. Step 4 below, once steps 1 to 3 are finished |
@@ -33,7 +33,7 @@ The full spec is [DIGITIVA_OS_SPEC.md](DIGITIVA_OS_SPEC.md) (v1.4). This file is
 Zeyad asked (2026-12-22) for Rawan to finish everything left in v1. Tick each one here and add a log line when it is done.
 
 - [ ] **1. DigiSpace contract text.** Replace the starter text with the wording of the real signed contract (Settings → Contract templates). A blank is required unless it has a `?` after its key: `{{extra_terms?|شروط إضافية}}`. This is typed into a database, so do it (or repeat it) on the server's.
-- [ ] **2. DIVO with a real key.** Put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
+- [ ] **2. DIVO with a real key (optional: he works without one).** Put `ANTHROPIC_API_KEY` in `.env`, ask «معانا كام» and «إيه اللي بيتجدد الشهر الجاي», and compare with Home and Renewals (spec §12). The data behind both answers was checked by hand on 2026-12-21.
 - [ ] **3. Before deploying,** the partners do two things: the DNS `A` records for `os.digitivaa.com` and for the clients' links, `my.digitivaa.com` unless they pick another name (Hostinger) and a Gmail App Password for `digitivaa@gmail.com`. Both are explained at the top of [deploy/DEPLOY.md](deploy/DEPLOY.md). Get the three real sign-in emails from Zeyad; they go in the server's `.env` only.
 - [ ] **4. Deploy,** following [deploy/DEPLOY.md](deploy/DEPLOY.md), including the backups. The Docker image has never been built yet: the first `docker compose … up --build` on the server is its first build, so read its output.
 - [ ] **5. Import the 2026 data** into the server's database: see "Importing the 2026 data" below. The final file is on Rawan's machine. Back up first. The workbook and that file are **never** committed.
@@ -110,6 +110,7 @@ Choices made in the file: rows have only a month, so they are dated the 1st (the
 ## Phase 4 map
 
 - Price suggestions: `src/lib/prices.ts` (sold jobs only, same type + size + currency, at least 3, no FX conversion, no interpolation). Shown on the new-job form through `SmartForm`'s `insight` slot and `src/components/price-hint.tsx`.
+- DIVO without a key: `src/lib/divo-local.ts`. To teach him a new way of asking, add the words to `INTENTS`; what he says is in `divo.answers` (en + ar). A new kind of question also needs a tool and a `case`. A model of our own would replace the model call in `src/lib/divo.ts`.
 - DIVO: tools in `src/lib/divo-tools.ts` (read-only: cash, month, renewals due, who owes, find client, servers, price suggestion). The loop is `src/lib/divo.ts` (server action, `claude-opus-5-5` or `DIVO_MODEL`, server-side refusal fallback on, max 8 tool rounds). The page is `src/components/divo-chat.tsx`; faces are in `public/divo/` (from the DIVO folder's `web/`). The reply starts with a `[[mood:...]]` tag that picks the face and is removed before showing.
 - History between questions is sent as plain text only (no thinking blocks), kept in the browser tab's sessionStorage, last 20 turns.
 
@@ -178,6 +179,7 @@ If Postgres is installed but you don't know its password, start a private one in
 
 Newest first. One line per step: date, who, what, and anything left unfinished.
 
+- 2026-12-23 · Rawan (with Claude) · DIVO works with no AI key: he understands the usual questions in Arabic and English by himself and answers from the live data, and he also takes over if the model fails (tested with a dead address). Tested with about 55 questions; totals compared with the database. No migration.
 - 2026-12-23 · Rawan (with Claude) · Subscriptions inside the sale (spec §4.2, §4.5): quick sale, new job and offers ask "Is there a subscription?" and create the renewal linked to the job; periods of 1, 2, 3, 6 and 12 months; shorter alert notice for short periods; a job lists its subscriptions and can add one; the renewal form can pick its job; the client's page shows the period. **After pulling, run `npx prisma migrate deploy` and `npm run db:generate`, then restart the app.** All period arithmetic lives in `src/lib/cycles.ts`. Also fixed: tapping "Agreed" twice left an empty page. Tested in the browser (both languages, phone width), alerts included; `tsc` and `next build` pass.
 - 2026-12-23 · Rawan (with Claude) · Checked every phase of the spec against the code: all built, except one small item that was missing and is now done: edit screens mark each changed field (§7.2). Pass `edit` to `SmartForm` or `InvoiceForm` on a screen that changes a saved row. What is left is in "Next steps" (deployment, real phones, DIVO's key), and the GitHub repo is still public though §12 says private.
 - 2026-12-23 · Rawan (with Claude) · Sign-in emails on a port other than 465 now insist on an encrypted connection. Note for local testing: Avast's mail shield breaks port 465, so set `SMTP_PORT="587"` in `.env.development.local` on a computer that has it. The app must also trust the certificates Windows trusts: `.claude/launch.json` sets `NODE_USE_SYSTEM_CA=1`; when running `npm run dev` by hand, set it yourself. A real code was accepted for sending this way.

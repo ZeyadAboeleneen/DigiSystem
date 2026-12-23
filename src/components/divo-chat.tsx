@@ -16,7 +16,7 @@ export type DivoLabels = {
   send: string;
   clear: string;
   chips: string[];
-  errors: { not_configured: string; busy: string; failed: string };
+  errors: { failed: string };
 };
 
 type Line = DivoTurn & { error?: boolean };

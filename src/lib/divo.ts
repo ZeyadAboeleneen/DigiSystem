@@ -3,11 +3,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { requirePartner } from "@/lib/auth";
+import { localAnswer } from "@/lib/divo-local";
 import { divoTools, runDivoTool } from "@/lib/divo-tools";
 import { MOODS, type DivoReply, type DivoTurn, type Mood } from "@/lib/divo-shared";
 import { todayCairo } from "@/lib/format";
 
-// DIVO (ديڤو), the assistant (spec §4.14). Read-only in v1: the only tools are the views in
+// DIVO (ديڤو), the assistant (spec §4.14). Without ANTHROPIC_API_KEY he answers by himself
+// (divo-local.ts); with it, Claude does the understanding. A model of our own would plug in here,
+// using the same tools. Read-only in v1: the only tools are the views in
 // divo-tools.ts. Between questions the history is text only (no thinking blocks are replayed),
 // and within one question the tool loop sends every block back unchanged, append-only.
 
@@ -40,10 +43,21 @@ function splitMood(raw: string): { text: string; mood: Mood } {
   return { text: (m ? raw.slice(m[0].length) : raw).replace(/\[\[mood:[a-z]+\]\]/g, "").trim(), mood };
 }
 
+async function byHimself(turns: DivoTurn[], me: { id: string }): Promise<DivoReply> {
+  try {
+    return await localAnswer(turns, me);
+  } catch (e) {
+    console.error("divo failed", e);
+    return { ok: false, reason: "failed", mood: "error" };
+  }
+}
+
 export async function askDivo(history: DivoTurn[]): Promise<DivoReply> {
   const me = await requirePartner();
   const parsed = turnSchema.safeParse(history);
   if (!parsed.success || parsed.data.at(-1)?.role !== "user") return { ok: false, reason: "failed", mood: "error" };
+
+  if (!process.env.ANTHROPIC_API_KEY) return byHimself(parsed.data, me);
 
   // Text-only history; the API needs it to start with a user turn.
   const turns = parsed.data.slice(parsed.data.findIndex((t) => t.role === "user"));
@@ -95,11 +109,8 @@ export async function askDivo(history: DivoTurn[]): Promise<DivoReply> {
     }
     return { ok: false, reason: "failed", mood: "unsure" };
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return { ok: false, reason: "not_configured", mood: "sad" };
-    if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError) return { ok: false, reason: "busy", mood: "sleepy" };
-    // A client-side SDK error (no API error status) means no credentials were found.
-    if (e instanceof Anthropic.AnthropicError && !(e instanceof Anthropic.APIError)) return { ok: false, reason: "not_configured", mood: "sleepy" };
-    console.error("divo failed", e);
-    return { ok: false, reason: "failed", mood: "error" };
+    // A wrong key, no credit or no network must not leave the partner without an answer.
+    console.error("divo: the model failed, answering without it", e);
+    return byHimself(parsed.data, me);
   }
 }

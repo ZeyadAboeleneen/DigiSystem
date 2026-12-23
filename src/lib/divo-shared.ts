@@ -6,4 +6,4 @@ export type Mood = (typeof MOODS)[number];
 export type DivoTurn = { role: "user" | "assistant"; text: string };
 export type DivoReply =
   | { ok: true; text: string; mood: Mood }
-  | { ok: false; reason: "not_configured" | "busy" | "failed"; mood: Mood };
+  | { ok: false; reason: "failed"; mood: Mood };

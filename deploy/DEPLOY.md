@@ -41,7 +41,7 @@ Fill in `.env`:
 | `SMTP_PASS` | the Gmail App Password, 16 letters without spaces |
 | `MAIL_FROM` | `Digitiva OS <digitivaa@gmail.com>` |
 | `VAPID_*` | `npx web-push generate-vapid-keys` (once; changing them drops every phone's push) |
-| `ANTHROPIC_API_KEY` | for DIVO; leave empty and DIVO says it isn't connected |
+| `ANTHROPIC_API_KEY` | optional; leave empty and DIVO answers the usual questions by himself |
 | `DATABASE_URL`, `STORAGE_DIR`, `CHROMIUM_PATH` | leave; Compose sets them |
 
 ## 2. Start it

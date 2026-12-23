@@ -32,14 +32,14 @@ const money = (d: Dec, currency: string) => ({ amount: num(pi(d)), currency });
 const egp = (piasters: number) => ({ amount: num(piasters), currency: "EGP" });
 const day = (d: Date | null | undefined) => (d ? toDay(d) : null);
 
-type ToolDef<S extends z.ZodType> = {
+type ToolDef<S extends z.ZodType, R = unknown> = {
   description: string;
   input: S;
   schema: Anthropic.Tool.InputSchema;
   /** me: the partner asking. Partner accounts are private, so a tool may only return this one's. */
-  run: (input: z.infer<S>, me: { id: string }) => Promise<unknown>;
+  run: (input: z.infer<S>, me: { id: string }) => Promise<R>;
 };
-const tool = <S extends z.ZodType>(t: ToolDef<S>) => t;
+const tool = <S extends z.ZodType, R>(t: ToolDef<S, R>) => t;
 const noInput = { type: "object" as const, properties: {}, required: [], additionalProperties: false };
 
 const TOOLS = {
@@ -256,6 +256,20 @@ const TOOLS = {
     },
   }),
 
+  counts: tool({
+    description: "How many clients (not archived), jobs in progress, jobs delivered and offers not agreed yet there are. Use for 'how many clients do we have'.",
+    input: z.object({}),
+    schema: noInput,
+    run: async () => {
+      const [clients, jobs] = await Promise.all([
+        db.client.count({ where: { status: { not: "archived" } } }),
+        db.engagement.groupBy({ by: ["status"], _count: true }),
+      ]);
+      const of = (...s: string[]) => jobs.filter((j) => s.includes(j.status)).reduce((n, j) => n + j._count, 0);
+      return { clients, jobs_in_progress: of("in_progress"), jobs_delivered: of("delivered"), offers_open: of("lead", "offer_sent") };
+    },
+  }),
+
   servers: tool({
     description:
       "Servers: provider, IP, region, monthly cost, every site/asset hosted on each (with its client), and the active renewals charged on it, with monthly cost vs. monthly charged. Give a name to see one server ('show me everything on server X'), or leave it out to list all.",
@@ -336,9 +350,9 @@ const TOOLS = {
     },
     run: async ({ type, size, currency }) => {
       const s = await priceStats(type, size, currency);
-      if (!s.enough) return { enough_data: false, comparables: s.count, needed: 3, instruction: "Say there is not enough data and suggest no number." };
+      if (!s.enough) return { enough_data: false as const, comparables: s.count, needed: 3, instruction: "Say there is not enough data and suggest no number." };
       return {
-        enough_data: true,
+        enough_data: true as const,
         comparables: s.count,
         median: { amount: num(s.median), currency },
         range: { min: num(s.min), max: num(s.max), currency },
@@ -359,9 +373,15 @@ export const divoTools: Anthropic.Tool[] = (Object.keys(TOOLS) as DivoToolName[]
   strict: true,
 }));
 
+/** The same tools for our own code (divo-local.ts): typed results, and a failure throws. */
+export function divoData<K extends DivoToolName>(name: K, input: z.input<(typeof TOOLS)[K]["input"]>, me: { id: string }) {
+  const t = TOOLS[name] as unknown as ToolDef<z.ZodType>;
+  return t.run(t.input.parse(input), me) as ReturnType<(typeof TOOLS)[K]["run"]>;
+}
+
 /** Run one tool call. Bad input or a failure comes back as an error result, never a throw. */
 export async function runDivoTool(name: string, input: unknown, me: { id: string }): Promise<{ content: string; isError: boolean }> {
-  const t = (TOOLS as Record<string, ToolDef<z.ZodType>>)[name];
+  const t = (TOOLS as unknown as Record<string, ToolDef<z.ZodType>>)[name];
   if (!t) return { content: `Unknown tool: ${name}`, isError: true };
   const parsed = t.input.safeParse(input ?? {});
   if (!parsed.success) return { content: `Invalid input: ${parsed.error.message}`, isError: true };
