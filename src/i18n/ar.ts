@@ -781,6 +781,7 @@ export const ar: Dict = {
     engagement: "للشغلانة",
     period: "الاشتراك بيتدفع كل قد إيه",
     whenLeft: "مطلوبة بس لو فيه باقي.",
+    whenSubscription: "ملهاش لازمة لو مفيش اشتراك.",
     generate: "اعمل العقد",
     pdf: "افتح PDF",
     noPdf: "الـ PDF ماتعملش على السيرفر ده. هتفتح صفحة للطباعة بداله.",

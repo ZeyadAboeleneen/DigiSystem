@@ -781,6 +781,7 @@ export const en = {
     engagement: "For job",
     period: "How often the subscription is paid",
     whenLeft: "Needed only when something is left to pay.",
+    whenSubscription: "Not used when there is no subscription.",
     generate: "Generate contract",
     pdf: "Open PDF",
     noPdf: "The PDF couldn't be made on this server. The printable page opens instead.",

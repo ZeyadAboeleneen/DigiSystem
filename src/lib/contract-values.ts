@@ -92,7 +92,7 @@ export function completeValues(typed: Record<string, string>): { values: Record<
     values[key] = show(p);
     values[`${key}_words`] = poundsInWords(p);
   }
-  if ("period" in typed) {
+  if (typed.period) {
     const words = PERIOD_WORDS[typed.period as Period];
     if (!words) errors.period = "invalid_choice";
     else for (const [k, w] of Object.entries(words)) values[`period_${k}`] = w;

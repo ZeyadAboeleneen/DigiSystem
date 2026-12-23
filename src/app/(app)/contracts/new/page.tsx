@@ -79,7 +79,7 @@ export default async function NewContractPage({
         name: `f_${f.key}`,
         label: f.key === "period" ? c.period : f.label,
         optional: f.optional || !!f.when,
-        hint: f.when && f.when !== f.key ? c.whenLeft : undefined,
+        hint: f.when === "price_left" ? c.whenLeft : f.key === "period" && f.when ? c.whenSubscription : undefined,
         type: f.key === "period" ? "select" : isAmount(f.key) ? "money" : f.key.includes("terms") || f.key.includes("address") ? "textarea" : "text",
         options: f.key === "period" ? PERIODS.map((p) => ({ value: p, label: t.renewals.sub.every[p] })) : undefined,
         defaultValue: known[f.key] ?? "",

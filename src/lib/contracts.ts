@@ -12,11 +12,12 @@ import { escapeHtml } from "@/lib/pdf";
 // pre-filled where the app already knows the answer (client name, today's date…), then
 // freezes the filled-in text on the contract.
 // Some blanks are worked out instead of asked (contract-values.ts): {{price_left}}, {{price_…_words}}
-// and {{period_…}}. {{#if key}}…{{/if}} keeps its text only when that value is there and not zero.
+// and {{period_…}}. {{#if key}}…{{/if}} keeps its text only when that value is there and not zero;
+// {{#unless key}}…{{/unless}} is the opposite.
 
 const BLANK = /\{\{\s*([\p{L}\p{N}_]+)\s*(\?)?\s*(?:\|\s*([^}]+?)\s*)?\}\}/gu;
 
-const IF = /\{\{#if\s+([\p{L}\p{N}_]+)\s*\}\}([\s\S]*?)\{\{\/if\}\}/gu;
+const IF = /\{\{#(if|unless)\s+([\p{L}\p{N}_]+)\s*\}\}([\s\S]*?)\{\{\/\1\}\}/gu;
 const present = (v: string | undefined) => !!v && v !== "0";
 
 /** when: the value that must be there for this blank to be printed at all. */
@@ -24,7 +25,7 @@ export type TemplateField = { key: string; label: string; optional: boolean; whe
 
 /** Every blank in a template, in order of first appearance. One "?" makes the key optional everywhere. */
 export function templateFieldList(body: string): TemplateField[] {
-  const inside = [...body.matchAll(IF)].map((m) => ({ from: m.index, to: m.index + m[0].length, key: m[1] }));
+  const inside = [...body.matchAll(IF)].filter((m) => m[1] === "if").map((m) => ({ from: m.index, to: m.index + m[0].length, key: m[2] }));
   const seen = new Map<string, { label?: string; optional: boolean; when?: string }>();
   for (const m of body.matchAll(BLANK)) {
     const [, raw, mark, label] = m;
@@ -39,7 +40,10 @@ export function templateFieldList(body: string): TemplateField[] {
       when: f && !f.when ? undefined : when,
     });
   }
-  return [...seen].map(([key, f]) => ({ key, label: f.label ?? key.replace(/_/g, " "), optional: f.optional, when: f.when }));
+  const list: TemplateField[] = [...seen].map(([key, f]) => ({ key, label: f.label ?? key.replace(/_/g, " "), optional: f.optional, when: f.when }));
+  // A blank that depends on another is asked right after it.
+  const follows = (f: TemplateField) => !!f.when && f.when !== f.key && seen.has(f.when);
+  return list.filter((f) => !follows(f)).flatMap((f) => [f, ...list.filter((x) => follows(x) && x.when === f.key)]);
 }
 
 /** What the partner typed → every value the text needs, or what is wrong with it (t.errors keys, by blank). */
@@ -55,7 +59,7 @@ export function contractValues(body: string, typed: Record<string, string>) {
 
 /** Fill the blanks. Values are escaped: what a partner types can never become markup. */
 export function fillTemplate(body: string, values: Record<string, string>) {
-  return body.replace(IF, (_, key: string, inner: string) => (present(values[key]) ? inner : "")).replace(BLANK, (_, key: string) => escapeHtml(values[key] ?? "").replace(/\n/g, "<br>"));
+  return body.replace(IF, (_, kind: string, key: string, inner: string) => (present(values[key]) === (kind === "if") ? inner : "")).replace(BLANK, (_, key: string) => escapeHtml(values[key] ?? "").replace(/\n/g, "<br>"));
 }
 
 /** A template written in Arabic is printed right-to-left. */
