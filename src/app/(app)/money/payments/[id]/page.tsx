@@ -41,7 +41,7 @@ export default async function EditPaymentPage({ params }: { params: Promise<{ id
             {t.receipts.open}
           </SecondaryLink>
         </div>
-        <SmartForm action={savePayment.bind(null, id)} fields={paymentFields(t, { clients, engagements, cycles, invoices, wallets, back }, p)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
+        <SmartForm edit action={savePayment.bind(null, id)} fields={paymentFields(t, { clients, engagements, cycles, invoices, wallets, back }, p)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
         {!locked && <DeleteButton kind="payment" id={id} back={back} label={t.money.delete} />}
       </div>
     </>

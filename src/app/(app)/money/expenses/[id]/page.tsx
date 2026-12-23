@@ -32,7 +32,7 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
       <PageHeader title={t.money.expense.edit} back={{ href: back, label: t.money.title }} />
       <div className="space-y-4 px-5">
         {locked && <Notice>{t.money.lockedHint}</Notice>}
-        <SmartForm action={saveExpense.bind(null, id)} fields={expenseFields(t, { categories, sources, cycles, servers, back }, e)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
+        <SmartForm edit action={saveExpense.bind(null, id)} fields={expenseFields(t, { categories, sources, cycles, servers, back }, e)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
         {!locked && <DeleteButton kind="expense" id={id} back={back} label={t.money.delete} />}
       </div>
     </>

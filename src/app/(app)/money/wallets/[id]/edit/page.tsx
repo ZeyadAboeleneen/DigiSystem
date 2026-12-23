@@ -18,7 +18,7 @@ export default async function EditWalletPage({ params }: { params: Promise<{ id:
     <>
       <PageHeader title={t.money.wallets.edit} back={{ href: `/money/wallets/${id}`, label: wallet.name }} />
       <div className="px-5">
-        <SmartForm action={saveWallet.bind(null, id)} fields={walletFields(t, await partnerOptions(), wallet)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={`/money/wallets/${id}`} />
+        <SmartForm edit action={saveWallet.bind(null, id)} fields={walletFields(t, await partnerOptions(), wallet)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={`/money/wallets/${id}`} />
       </div>
     </>
   );

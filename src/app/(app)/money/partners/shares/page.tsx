@@ -79,7 +79,7 @@ export default async function SharesPage({ searchParams }: { searchParams: Promi
         <section>
           <SectionTitle>{st.change}</SectionTitle>
           <p className="mb-3 text-xs text-muted">{st.changeHint}</p>
-          <SmartForm action={saveShares} fields={fields} submitLabel={st.save} labels={formLabels(t)} cancelHref="/money/partners" />
+          <SmartForm edit action={saveShares} fields={fields} submitLabel={st.save} labels={formLabels(t)} cancelHref="/money/partners" />
         </section>
 
         <section>

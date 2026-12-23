@@ -21,7 +21,7 @@ export default async function EditRenewalPage({ params }: { params: Promise<{ id
     <>
       <PageHeader title={t.renewals.edit} back={{ href: `/renewals/${id}`, label: renewal.name }} />
       <div className="px-5">
-        <SmartForm
+        <SmartForm edit
           action={saveRenewal.bind(null, id)}
           fields={renewalFields(t, choices, { ...renewal, nextDueAt: cycle?.dueAt ?? null })}
           submitLabel={t.app.save}

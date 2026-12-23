@@ -17,7 +17,7 @@ export default async function EditServerPage({ params }: { params: Promise<{ id:
     <>
       <PageHeader title={t.servers.edit} back={{ href: `/settings/servers/${id}`, label: server.name }} />
       <div className="px-5">
-        <SmartForm
+        <SmartForm edit
           action={saveServer.bind(null, id)}
           fields={serverFields(t, server)}
           submitLabel={t.app.save}

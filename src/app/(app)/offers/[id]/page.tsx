@@ -85,7 +85,7 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
         {e.status === "lost" ? (
           <Notice action={undo}>{o.lostNote}</Notice>
         ) : (
-          <SmartForm
+          <SmartForm edit
             action={saveOffer.bind(null, id)}
             fields={offerFields(t, { rec: e })}
             submitLabel={t.app.save}

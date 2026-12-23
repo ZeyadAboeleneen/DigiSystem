@@ -11,6 +11,7 @@ export const en = {
     edit: "Edit",
     back: "Back",
     optional: "optional",
+    changed: "Changed",
     none: "—",
     all: "All",
     seeAll: "See all",

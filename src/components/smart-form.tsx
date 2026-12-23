@@ -37,6 +37,7 @@ export type FormInsight = { after: string; watch: string[]; items: Record<string
 
 export type FormLabels = {
   optional: string;
+  changed: string;
   cancel: string;
   saving: string;
   errors: Record<string, string>;
@@ -64,6 +65,14 @@ function checkField(f: FieldDef, value: string): string | null {
   return null;
 }
 
+/** Whether a typed value differs from the saved one. "3,000" and "3000.00" are the same amount. */
+export function isChanged(type: FieldDef["type"], value: string, saved: string) {
+  const [a, b] = [value, saved].map((v) => v.replace(/\r\n/g, "\n").trim());
+  if (type !== "money" && type !== "rate") return a !== b;
+  const [x, y] = [a, b].map(normalizeNumber);
+  return x !== y && (!x || !y || Number(x) !== Number(y));
+}
+
 const control =
   "w-full rounded-2xl border bg-surface-2 px-4 text-base text-paper placeholder:text-muted/50 focus:outline-none transition-colors";
 
@@ -74,6 +83,7 @@ export function SmartForm({
   labels,
   cancelHref,
   insight,
+  edit = false,
 }: {
   action: (prev: FormState, data: FormData) => Promise<FormState>;
   fields: FieldDef[];
@@ -81,12 +91,21 @@ export function SmartForm({
   labels: FormLabels;
   cancelHref?: string;
   insight?: FormInsight;
+  /** The form changes a saved row: mark each field whose value no longer matches the saved one (spec §7.2). */
+  edit?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [watched, setWatched] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map((f) => [f.name, f.defaultValue ?? ""])),
   );
+
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  const mark = (f: FieldDef, value: string) => {
+    if (!edit) return;
+    const now = isChanged(f.type, value, f.defaultValue ?? "");
+    setChanged((c) => (Boolean(c[f.name]) === now ? c : { ...c, [f.name]: now }));
+  };
 
   const valueOf = (f: FieldDef) => state.values?.[f.name] ?? f.defaultValue ?? "";
   const visible = (f: FieldDef) => {
@@ -125,7 +144,7 @@ export function SmartForm({
           const id = `f-${f.name}`;
           const error = clientErrors[f.name] ?? state.errors?.[f.name];
           const describedBy = [f.hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(" ") || undefined;
-          const border = error ? "border-danger" : "border-line focus:border-blue-tint";
+          const border = error ? "border-danger" : changed[f.name] ? "border-blue-tint" : "border-line focus:border-blue-tint";
           const common = {
             id,
             name: f.name,
@@ -143,6 +162,7 @@ export function SmartForm({
               <label htmlFor={id} className="mb-1.5 flex items-baseline gap-2 text-sm font-semibold">
                 {f.label}
                 {f.optional && <span className="text-xs font-normal text-muted">({labels.optional})</span>}
+                {changed[f.name] && <span className="ms-auto text-xs font-semibold text-blue-tint">{labels.changed}</span>}
               </label>
               {f.hint && (
                 <p id={`${id}-hint`} className="mb-1.5 text-xs text-muted">
@@ -154,7 +174,11 @@ export function SmartForm({
                 <select
                   {...common}
                   className={`${control} ${border} h-12 appearance-none`}
-                  onChange={(e) => setWatched((w) => ({ ...w, [f.name]: e.target.value }))}
+                  onChange={(e) => {
+                    const { value } = e.target;
+                    setWatched((w) => ({ ...w, [f.name]: value }));
+                    mark(f, value);
+                  }}
                 >
                   {f.optional && <option value="">—</option>}
                   {f.options?.map((o) => (
@@ -169,6 +193,7 @@ export function SmartForm({
                   rows={f.rows ?? 3}
                   placeholder={f.placeholder}
                   className={`${control} ${border} py-3`}
+                  onChange={(e) => mark(f, e.target.value)}
                   onBlur={(e) => onBlur(f, e.target.value)}
                 />
               ) : (
@@ -178,6 +203,7 @@ export function SmartForm({
                   inputMode={f.type === "money" || f.type === "rate" ? "decimal" : f.type === "tel" ? "tel" : undefined}
                   placeholder={f.placeholder}
                   className={`${control} ${border} h-12 ${f.ltr || f.type === "money" || f.type === "rate" ? "text-start" : ""}`}
+                  onChange={(e) => mark(f, e.target.value)}
                   onBlur={(e) => onBlur(f, e.target.value)}
                 />
               )}

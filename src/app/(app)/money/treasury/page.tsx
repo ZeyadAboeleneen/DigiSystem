@@ -79,7 +79,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
 
         <Card>
           <SectionTitle>{tt.changePct}</SectionTitle>
-          <SmartForm
+          <SmartForm edit
             action={saveTreasuryPct}
             fields={[
               { name: "pct", label: tt.pctField, type: "money", half: true, defaultValue: String(pct), hint: tt.pctHint },

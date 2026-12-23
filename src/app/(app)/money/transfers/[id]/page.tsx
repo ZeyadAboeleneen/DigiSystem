@@ -24,7 +24,7 @@ export default async function EditTransferPage({ params }: { params: Promise<{ i
       <PageHeader title={t.money.transfer.edit} back={{ href: back, label: t.money.title }} />
       <div className="space-y-4 px-5">
         {locked && <Notice>{t.money.lockedHint}</Notice>}
-        <SmartForm action={saveTransfer.bind(null, id)} fields={transferFields(t, wallets, x)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
+        <SmartForm edit action={saveTransfer.bind(null, id)} fields={transferFields(t, wallets, x)} submitLabel={t.app.save} labels={formLabels(t)} cancelHref={back} />
         {!locked && <DeleteButton kind="transfer" id={id} back={back} label={t.money.delete} />}
       </div>
     </>

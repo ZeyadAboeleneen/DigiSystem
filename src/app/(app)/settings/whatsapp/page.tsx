@@ -29,7 +29,7 @@ export default async function WhatsappPage() {
             </div>
           ))}
         </dl>
-        <SmartForm
+        <SmartForm edit
           action={saveWhatsapp}
           fields={WHATSAPP_KINDS.flatMap((kind) =>
             (["ar", "en"] as const).map((l) => ({

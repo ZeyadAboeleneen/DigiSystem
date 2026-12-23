@@ -27,7 +27,7 @@ export default async function EditPayoutPage({ params }: { params: Promise<{ id:
       <PageHeader title={title} back={{ href: back, label: loan ? t.money.treasury.title : t.money.partners.title }} />
       <div className="space-y-4 px-5">
         {locked && <Notice>{t.money.lockedHint}</Notice>}
-        <SmartForm
+        <SmartForm edit
           action={(loan ? saveTreasuryLoan : savePayout).bind(null, id)}
           fields={payoutFields(t, { partnerId: me.id, wallets, direction: p.direction, loan, back }, p)}
           submitLabel={t.app.save}

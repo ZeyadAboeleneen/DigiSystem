@@ -32,6 +32,7 @@ export default async function BusinessPage() {
           ]}
           labels={{
             optional: t.app.optional,
+            changed: t.app.changed,
             save: t.app.save,
             saving: t.app.saving,
             cancel: t.app.cancel,

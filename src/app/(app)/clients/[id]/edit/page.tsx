@@ -18,7 +18,7 @@ export default async function EditClientPage({ params }: { params: Promise<{ id:
     <>
       <PageHeader title={t.clients.edit} back={{ href: `/clients/${id}`, label: client.name }} />
       <div className="px-5">
-        <SmartForm
+        <SmartForm edit
           action={saveClient.bind(null, id)}
           fields={clientFields(t, client)}
           submitLabel={t.app.save}

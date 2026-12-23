@@ -26,6 +26,7 @@ export async function invoiceFormData(t: Dict, lang: Lang, includeCycle?: string
     removeLine: i.line.remove,
     total: i.total,
     optional: t.app.optional,
+    changed: t.app.changed,
     cancel: t.app.cancel,
     saving: t.app.saving,
     submit: i.submit,

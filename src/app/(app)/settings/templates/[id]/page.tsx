@@ -32,7 +32,7 @@ export default async function EditTemplatePage({ params }: { params: Promise<{ i
           </ul>
           <p className="mt-3 text-xs text-muted">{t.templates.changesHint}</p>
         </Card>
-        <SmartForm
+        <SmartForm edit
           action={saveTemplate.bind(null, id)}
           fields={templateFormFields(t, tpl)}
           submitLabel={t.app.save}

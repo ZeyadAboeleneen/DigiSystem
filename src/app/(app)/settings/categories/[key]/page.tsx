@@ -23,7 +23,7 @@ export default async function EditCategoryPage({ params }: { params: Promise<{ k
     <>
       <PageHeader title={t.categories.edit} subtitle={categoryName(c, lang)} back={{ href: "/settings/categories", label: t.categories.title }} />
       <div className="px-5">
-        <SmartForm
+        <SmartForm edit
           action={saveCategory.bind(null, key)}
           fields={categoryFields(t, { en: categoryName(c, "en"), ar: categoryName(c, "ar") })}
           submitLabel={t.app.save}

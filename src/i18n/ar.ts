@@ -11,6 +11,7 @@ export const ar: Dict = {
     edit: "تعديل",
     back: "رجوع",
     optional: "اختياري",
+    changed: "اتغيّر",
     none: "—",
     all: "الكل",
     seeAll: "شوف الكل",

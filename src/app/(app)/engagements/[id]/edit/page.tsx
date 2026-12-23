@@ -20,7 +20,7 @@ export default async function EditEngagementPage({ params }: { params: Promise<{
     <>
       <PageHeader title={t.engagements.edit} back={{ href: back, label: e.client.name }} />
       <div className="px-5">
-        <SmartForm
+        <SmartForm edit
           action={saveEngagement.bind(null, e.clientId, id)}
           fields={engagementFields(t, e)}
           submitLabel={t.app.save}

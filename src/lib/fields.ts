@@ -28,7 +28,7 @@ const opts = (values: readonly string[], labels: Record<string, string>): Opt[] 
 const str = (v: unknown) => (v === null || v === undefined ? "" : v instanceof Date ? toDay(v) : String(v));
 
 export function formLabels(t: Dict): FormLabels {
-  return { optional: t.app.optional, cancel: t.app.cancel, saving: t.app.saving, errors: t.errors };
+  return { optional: t.app.optional, changed: t.app.changed, cancel: t.app.cancel, saving: t.app.saving, errors: t.errors };
 }
 
 export function clientFields(t: Dict, rec?: Rec): FieldDef[] {

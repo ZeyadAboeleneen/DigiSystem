@@ -26,6 +26,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
       <PageHeader title={t.invoices.edit} subtitle={inv.number} back={{ href: back, label: t.app.back }} />
       <div className="px-5">
         <InvoiceForm
+          edit
           action={saveInvoice.bind(null, id)}
           labels={{ ...data.labels, submit: t.app.save }}
           clients={data.clients}

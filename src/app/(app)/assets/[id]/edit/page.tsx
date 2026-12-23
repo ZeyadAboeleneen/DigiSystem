@@ -22,7 +22,7 @@ export default async function EditAssetPage({ params }: { params: Promise<{ id: 
     <>
       <PageHeader title={t.assets.edit} back={{ href: back, label: asset.client.name }} />
       <div className="px-5">
-        <SmartForm
+        <SmartForm edit
           action={saveAsset.bind(null, asset.clientId, id)}
           fields={assetFields(
             t,
