@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { requirePartner } from "@/lib/auth";
 import { Badge, Card, Empty, PageHeader, SecondaryLink, SectionTitle } from "@/components/ui";
+import { CYCLE_MONTHS } from "@/lib/cycles";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
@@ -32,7 +33,7 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
   // What hosted clients are charged per month, per currency (no FX mixing until Phase 2).
   const charged = new Map<string, number>();
   for (const r of server.renewals) {
-    const monthly = Number(r.clientPrice.toString()) / (r.cycle === "yearly" ? 12 : 1);
+    const monthly = Number(r.clientPrice.toString()) / CYCLE_MONTHS[r.cycle];
     charged.set(r.clientCurrency, (charged.get(r.clientCurrency) ?? 0) + monthly);
   }
   const cost = Number(server.monthlyCost.toString());

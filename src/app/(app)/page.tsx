@@ -212,7 +212,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           {h.dueSoon}
         </SectionTitle>
         {cycles.length === 0 ? (
-          <Empty title={fmt(h.dueSoonEmpty, { days })} hint={h.dueSoonEmptyHint} />
+          <Empty title={h.dueSoonEmpty} hint={h.dueSoonEmptyHint} />
         ) : (
           <div className="space-y-3">
             {cycles.map((c) => (

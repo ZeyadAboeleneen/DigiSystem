@@ -3,6 +3,8 @@ import { RefreshCw } from "lucide-react";
 import type { Dict } from "@/i18n/en";
 import { daysFromToday, fmt, formatDate, formatMoney, type Lang } from "@/lib/format";
 import { renewNow } from "@/lib/actions";
+import { noticeDays } from "@/lib/cycles";
+import type { Cycle } from "@/lib/schemas";
 import { marginOf } from "@/lib/renewals";
 import { Badge } from "@/components/ui";
 
@@ -11,7 +13,7 @@ export type RenewalCardData = {
   id: string;
   name: string;
   renewedBy: string;
-  cycle: "monthly" | "yearly";
+  cycle: Cycle;
   active: boolean;
   costAmount: Money;
   costCurrency: string;
@@ -70,7 +72,7 @@ export function RenewalCard({
         {!r.active ? (
           <Badge>{tr.inactive}</Badge>
         ) : r.dueAt ? (
-          <DueBadge dueAt={r.dueAt} alertDays={alertDays} t={tr} />
+          <DueBadge dueAt={r.dueAt} alertDays={noticeDays(r.cycle, alertDays)} t={tr} />
         ) : null}
       </div>
 

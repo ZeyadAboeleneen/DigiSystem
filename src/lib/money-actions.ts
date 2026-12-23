@@ -7,7 +7,8 @@ import type { Currency, Prisma } from "@/generated/prisma/client";
 import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fieldError, failed, safeBack, validate, type Values } from "@/lib/form";
-import { parseDay, todayCairo } from "@/lib/format";
+import { fmt, parseDay, todayCairo } from "@/lib/format";
+import { getDict } from "@/lib/i18n";
 import {
   audit,
   confirmClose,
@@ -35,6 +36,7 @@ import {
   walletSchema,
 } from "@/lib/schemas";
 import { syncInvoiceStatus } from "@/lib/invoices";
+import { createSubscription } from "@/lib/renewals";
 import { buildSearchText } from "@/lib/text";
 
 // Money writes (spec §4.6–§4.10, §6). Each one:
@@ -586,6 +588,7 @@ export async function quickSale(_prev: FormState, data: FormData): Promise<FormS
   if (!fx.ok) return fieldError(v.values, "amount", "fx_needed");
   const day = parseDay(d.receivedAt);
 
+  const t = await getDict();
   let clientId = d.clientId;
   try {
     await db.$transaction(async (tx) => {
@@ -599,6 +602,17 @@ export async function quickSale(_prev: FormState, data: FormData): Promise<FormS
       const payment = await tx.payment.create({
         data: { clientId, engagementId: engagement.id, walletId: wallet.id, amount: d.amount, currency: wallet.currency, fxRate: fx.fxRate, amountEgp: fx.amountEgp, receivedAt: day, createdBy: v.me.id },
       });
+      if (d.subCycle)
+        await createSubscription(tx, {
+          name: fmt(t.renewals.sub.name, { title: d.title }),
+          clientId,
+          engagementId: engagement.id,
+          price: d.subPrice!,
+          currency: wallet.currency,
+          cycle: d.subCycle,
+          soldOn: day,
+          firstDue: d.subFirstDue ? parseDay(d.subFirstDue) : null,
+        });
       await tx.client.updateMany({ where: { id: clientId, firstWorkAt: null }, data: { firstWorkAt: day } });
       await tx.auditLog.create({ data: { partnerId: v.me.id, action: "quick_sale", entityType: "payment", entityId: payment.id, after: JSON.parse(JSON.stringify(d)) } });
     });
@@ -607,5 +621,6 @@ export async function quickSale(_prev: FormState, data: FormData): Promise<FormS
   }
   refreshMoney();
   revalidatePath("/clients");
+  revalidatePath("/renewals");
   redirect(`/clients/${clientId}?tab=money&done=sold`);
 }

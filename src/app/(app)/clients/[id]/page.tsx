@@ -12,7 +12,8 @@ import { setClientArchived } from "@/lib/actions";
 import { db } from "@/lib/db";
 import { fmt, formatDate, formatMoney } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
-import { alertDays } from "@/lib/renewals";
+import { SubscriptionList } from "@/components/subscription-list";
+import { alertDays, subscriptionsOf } from "@/lib/renewals";
 import type { Dict } from "@/i18n/en";
 import type { Lang } from "@/lib/format";
 import { Amount, MoneyRow } from "@/components/money";
@@ -30,7 +31,7 @@ async function load(id: string) {
     .findUnique({
       where: { id },
       include: {
-        engagements: { orderBy: { occurredOn: "desc" } },
+        engagements: { orderBy: { occurredOn: "desc" }, include: { renewals: subscriptionsOf } },
         assets: { orderBy: { occurredOn: "desc" }, include: { server: true } },
         renewals: {
           orderBy: { createdAt: "desc" },
@@ -178,10 +179,10 @@ export default async function ClientPage({
             <Empty title={t.engagements.empty} hint={t.engagements.emptyHint} />
           ) : (
             client.engagements.map((e) => (
+              <div key={e.id} className="rounded-2xl border border-line bg-surface">
               <Link
-                key={e.id}
                 href={(JOB_STATUS as readonly string[]).includes(e.status) ? `/engagements/${e.id}/edit` : `/offers/${e.id}`}
-                className="block rounded-2xl border border-line bg-surface p-4 transition-colors active:bg-surface-2"
+                className="block rounded-2xl p-4 transition-colors active:bg-surface-2"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -200,6 +201,12 @@ export default async function ClientPage({
                 </div>
                 {e.scopeNotes && <p className="mt-2 line-clamp-2 text-xs text-muted">{e.scopeNotes}</p>}
               </Link>
+              {e.renewals.length > 0 && (
+                <div className="border-t border-line px-4">
+                  <SubscriptionList list={e.renewals} t={t} lang={lang} />
+                </div>
+              )}
+              </div>
             ))
           )}
         </section>
@@ -292,6 +299,8 @@ async function MoneyTab({ clientId, t, lang }: { clientId: string; t: Dict; lang
     latestFx(),
   ]);
   const back = encodeURIComponent(`/clients/${clientId}?tab=money`);
+  // A job sold as a subscription only has no price of its own to follow here.
+  const priced = engagements.filter((e) => pi(e.price) > 0 || e.payments.length > 0);
 
   return (
     <section className="space-y-3">
@@ -301,10 +310,10 @@ async function MoneyTab({ clientId, t, lang }: { clientId: string; t: Dict; lang
           {ct.addPayment}
         </SecondaryLink>
       </div>
-      {engagements.length > 0 && (
+      {priced.length > 0 && (
         <Card>
           <div className="divide-y divide-line">
-            {engagements.map((e) => {
+            {priced.map((e) => {
               const paid = paidToward(e, e.payments, fx?.rate ?? null);
               const left = pi(e.price) - paid;
               const cancelled = e.status === "cancelled";

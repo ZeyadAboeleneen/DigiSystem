@@ -18,6 +18,7 @@ import {
   pi,
 } from "@/lib/money";
 import { priceStats } from "@/lib/prices";
+import { CYCLE_MONTHS } from "@/lib/cycles";
 import { alertDays } from "@/lib/renewals";
 import { ENGAGEMENT_SIZES, ENGAGEMENT_TYPES, JOB_STATUS } from "@/lib/schemas";
 import { searchTokens } from "@/lib/text";
@@ -239,7 +240,7 @@ const TOOLS = {
           // Not sold: never add these to what the client owes or to revenue.
           offers_not_agreed: c.engagements
             .filter((e) => !(JOB_STATUS as readonly string[]).includes(e.status))
-            .map((e) => ({ title: e.title, step: e.status, offered_price: Number(e.price.toString()) > 0 ? money(e.price, e.currency) : null, follow_up: day(e.followUpAt) })),
+            .map((e) => ({ title: e.title, step: e.status, offered_price: Number(e.price.toString()) > 0 ? money(e.price, e.currency) : null, offered_subscription: e.subPrice && e.subCycle ? { ...money(e.subPrice, e.currency), every: e.subCycle } : null, follow_up: day(e.followUpAt) })),
           assets: c.assets.map((a) => ({ name: a.name, kind: a.kind, url: a.url, status: a.status, server: a.server?.name ?? null })),
           renewals: c.renewals.map((r) => ({
             name: r.name,
@@ -286,7 +287,7 @@ const TOOLS = {
           let unpriced = false;
           for (const r of s.renewals) {
             if (r.renewedBy !== "digitiva") continue;
-            const m = toEgp(Math.round(pi(r.clientPrice) / (r.cycle === "yearly" ? 12 : 1)), r.clientCurrency);
+            const m = toEgp(Math.round(pi(r.clientPrice) / CYCLE_MONTHS[r.cycle]), r.clientCurrency);
             if (m === null) unpriced = true;
             else charged += m;
           }

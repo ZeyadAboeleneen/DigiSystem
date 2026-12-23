@@ -47,6 +47,17 @@ export function clientFields(t: Dict, rec?: Rec): FieldDef[] {
   return fields;
 }
 
+/** "Is there a subscription?" plus its price, and for a sale the day it is first paid. In the sale's own currency. */
+function subscriptionFields(t: Dict, x: { rec?: Rec; firstDue?: boolean }): FieldDef[] {
+  const f = t.renewals.sub;
+  const on = { field: "subCycle", not: "" };
+  return [
+    { name: "subCycle", label: f.ask, type: "select", options: [{ value: "", label: f.none }, ...opts(CYCLES, f.every)], hint: f.hint, defaultValue: str(x.rec?.subCycle) },
+    { name: "subPrice", label: f.price, type: "money", placeholder: "500", showWhen: on, defaultValue: str(x.rec?.subPrice) },
+    ...(x.firstDue ? [{ name: "subFirstDue", label: f.firstDue, type: "date", optional: true, hint: f.firstDueHint, showWhen: on } satisfies FieldDef] : []),
+  ];
+}
+
 export function engagementFields(t: Dict, rec?: Rec): FieldDef[] {
   const f = t.engagements.fields;
   return [
@@ -57,6 +68,8 @@ export function engagementFields(t: Dict, rec?: Rec): FieldDef[] {
     { name: "currency", label: f.currency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, defaultValue: str(rec?.currency ?? "EGP") },
     { name: "status", label: f.status, type: "select", options: opts(JOB_STATUS, t.enums.engagementStatus), half: true, defaultValue: str(rec?.status ?? "in_progress") },
     { name: "occurredOn", label: f.occurredOn, type: "date", half: true, defaultValue: str(rec?.occurredOn ?? todayCairo()) },
+    // A saved job's subscriptions are renewals of their own, listed above its form.
+    ...(rec ? [] : subscriptionFields(t, { firstDue: true })),
     { name: "deliveredAt", label: f.deliveredAt, type: "date", optional: true, half: true, defaultValue: str(rec?.deliveredAt) },
     { name: "scopeNotes", label: f.scopeNotes, type: "textarea", optional: true, hint: f.scopeHint, defaultValue: str(rec?.scopeNotes) },
   ];
@@ -80,6 +93,7 @@ export function offerFields(t: Dict, x: { rec?: Rec; clients?: Opt[]; clientId?:
     { name: "size", label: f.size, type: "select", optional: true, options: opts(ENGAGEMENT_SIZES, t.enums.engagementSize), half: true, defaultValue: str(rec?.size) },
     { name: "price", label: o.price, type: "money", optional: true, placeholder: "1500", half: true, defaultValue: Number(str(rec?.price)) > 0 ? str(rec?.price) : "" },
     { name: "currency", label: f.currency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, defaultValue: str(rec?.currency ?? "EGP") },
+    ...subscriptionFields(t, { rec }),
     { name: "status", label: o.step, type: "select", options: opts(OFFER_OPEN, t.enums.engagementStatus), half: true, defaultValue: str(rec?.status ?? "lead") },
     { name: "followUpAt", label: o.followUpAt, type: "date", optional: true, half: true, defaultValue: str(rec?.followUpAt) },
     { name: "scopeNotes", label: f.scopeNotes, type: "textarea", optional: true, hint: f.scopeHint, defaultValue: str(rec?.scopeNotes) },
@@ -116,7 +130,7 @@ export function serverFields(t: Dict, rec?: Rec): FieldDef[] {
 
 export function renewalFields(
   t: Dict,
-  choices: { clients: Opt[]; assets: Opt[]; servers: Opt[] },
+  choices: { clients: Opt[]; jobs: Opt[]; assets: Opt[]; servers: Opt[] },
   rec?: Rec,
 ): FieldDef[] {
   const f = t.renewals.fields;
@@ -126,6 +140,7 @@ export function renewalFields(
     { name: "renewedBy", label: f.renewedBy, type: "select", options: opts(RENEWED_BY, t.enums.renewedBy), defaultValue: str(rec?.renewedBy ?? "digitiva") },
     { name: "clientId", label: f.client, type: "select", optional: true, options: choices.clients, half: true, defaultValue: str(rec?.clientId) },
     { name: "assetId", label: f.asset, type: "select", optional: true, options: choices.assets, half: true, defaultValue: str(rec?.assetId) },
+    { name: "engagementId", label: f.engagement, type: "select", optional: true, options: choices.jobs, defaultValue: str(rec?.engagementId) },
     { name: "costAmount", label: f.costAmount, type: "money", placeholder: "20", half: true, showWhen: paid, defaultValue: str(rec?.costAmount ?? "") },
     { name: "costCurrency", label: f.costCurrency, type: "select", options: opts(CURRENCIES, t.enums.currency), half: true, showWhen: paid, defaultValue: str(rec?.costCurrency ?? "USD") },
     { name: "clientPrice", label: f.clientPrice, type: "money", placeholder: "50", half: true, showWhen: paid, defaultValue: str(rec?.clientPrice ?? "") },
@@ -312,6 +327,7 @@ export function quickSaleFields(t: Dict, clients: Opt[], wallets: WalletOpt[]): 
     { name: "title", label: f.title, type: "text", placeholder: f.titlePlaceholder },
     { name: "walletId", label: f.wallet, type: "select", options: walletOpts(wallets), half: true, defaultValue: wallets[0]?.id },
     { name: "receivedAt", label: f.receivedAt, type: "date", half: true, defaultValue: todayCairo() },
+    ...subscriptionFields(t, { firstDue: true }),
   ];
 }
 

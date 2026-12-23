@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Handshake, MessageCircle, Phone } from "lucide-react";
+import { Handshake, MessageCircle, Phone, RefreshCw } from "lucide-react";
 import { SmartForm } from "@/components/smart-form";
 import { Badge, Card, Notice, PageHeader, SecondaryLink } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
+import { nextDueDate } from "@/lib/cycles";
 import { db } from "@/lib/db";
 import { formLabels, offerFields } from "@/lib/fields";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, parseDay, todayCairo, toDay } from "@/lib/format";
 import { getDict, getI18n } from "@/lib/i18n";
 import { agreeOffer, loseOffer, reopenOffer, saveOffer } from "@/lib/offer-actions";
 import { priceInsight } from "@/lib/price-hints";
@@ -27,7 +28,9 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
   if (!e) notFound();
   // Already agreed: it is a job now, with the job's own screen.
   if (e.status !== "lead" && e.status !== "offer_sent" && e.status !== "lost") redirect(`/engagements/${id}/edit`);
-  const priced = Number(e.price.toString()) > 0;
+  const sub = e.subPrice && e.subCycle ? { price: e.subPrice, cycle: e.subCycle } : null;
+  const hasPrice = Number(e.price.toString()) > 0;
+  const priced = hasPrice || !!sub;
   const number = whatsappNumber(e.client.phone);
   const undo = (
     <form action={reopenOffer.bind(null, id)}>
@@ -49,7 +52,13 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
             </Link>
             <Badge tone={e.status === "lost" ? "neutral" : "info"}>{t.enums.engagementStatus[e.status]}</Badge>
           </div>
-          <p className="mt-1 text-xl font-bold">{priced ? formatMoney(e.price, e.currency, lang) : <span className="text-sm text-muted">{o.noPrice}</span>}</p>
+          <p className="mt-1 text-xl font-bold">{hasPrice ? formatMoney(e.price, e.currency, lang) : <span className="text-sm text-muted">{o.noPrice}</span>}</p>
+          {sub && (
+            <p className="mt-1 flex items-center gap-1.5 text-sm">
+              <RefreshCw size={14} aria-hidden className="text-blue-tint" />
+              {formatMoney(sub.price, e.currency, lang)} {t.renewals.sub.every[sub.cycle]}
+            </p>
+          )}
           {e.client.phone && (
             <div className="mt-3 flex flex-wrap gap-2">
               {number && (
@@ -67,13 +76,27 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
             <div className="mt-4 border-t border-line pt-4">
               {priced ? (
                 <form action={agreeOffer.bind(null, id)}>
+                  {sub && (
+                    <div className="mb-3">
+                      <label htmlFor="subFirstDue" className="mb-1.5 block text-sm font-semibold">
+                        {o.subFirstDue}
+                      </label>
+                      <input
+                        id="subFirstDue"
+                        name="subFirstDue"
+                        type="date"
+                        defaultValue={toDay(nextDueDate(parseDay(todayCairo()), sub.cycle))}
+                        className="h-12 w-full rounded-2xl border border-line bg-surface-2 px-4 text-base text-paper focus:border-blue-tint focus:outline-none"
+                      />
+                    </div>
+                  )}
                   <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-green font-bold text-navy transition active:scale-[0.98]">
                     <Handshake size={18} aria-hidden />
                     {o.agree}
                   </button>
                 </form>
               ) : null}
-              <p className="mt-2 text-center text-xs text-muted">{priced ? o.agreeHint : o.agreeNeedsPrice}</p>
+              <p className="mt-2 text-center text-xs text-muted">{priced ? (sub ? o.agreeSubHint : o.agreeHint) : o.agreeNeedsPrice}</p>
               <form action={loseOffer.bind(null, id)} className="mt-2">
                 <button type="submit" className="h-10 w-full rounded-full text-[13px] font-semibold text-muted">
                   {o.lose}

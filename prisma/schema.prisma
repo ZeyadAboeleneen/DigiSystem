@@ -68,6 +68,9 @@ enum RenewedBy {
 
 enum Cycle {
   monthly
+  two_months
+  quarterly
+  half_yearly
   yearly
 }
 
@@ -335,6 +338,8 @@ model Engagement {
   status      EngagementStatus @default(in_progress)
   occurredOn  DateTime         @map("occurred_on") @db.Date
   followUpAt  DateTime?        @map("follow_up_at") @db.Date // offers only: when to talk to them again
+  subPrice    Decimal?         @map("sub_price") @db.Decimal(14, 2) // offers only: the subscription offered with it, a renewal once agreed
+  subCycle    Cycle?           @map("sub_cycle")
   createdBy   String?          @map("created_by") @db.Uuid
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz

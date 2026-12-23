@@ -21,6 +21,11 @@
 - **Dropped from the website checklist:** cookie banner, legal pages, SEO/OG, sitemap, GA4 (§16).
 - **Language (decided 2026-12-21, after v1.1).** English is the main language and Arabic the second; each partner switches in Settings. Quick sale moves to Phase 2, because it records a payment into a wallet (§1, §12).
 
+### Changes in v1.6 (2026-12-23)
+
+- **Subscriptions are part of the sale.** Quick sale, a new job and an offer ask "Is there a subscription?" and create the renewal themselves, linked to the job (§4.2, §4.5).
+- **More periods:** a renewal comes due every 1, 2, 3, 6 or 12 months. Short periods are alerted later, not 30 days ahead (§4.5).
+
 ### Changes in v1.5 (2026-12-22)
 
 - **Phases 5 to 9** are written down for after v1 (§12). None has started, and none is needed to finish v1.
@@ -113,6 +118,7 @@
 - One client can have many engagements over time; the history is the point.
 - **Balance** = price − Σ payments on the engagement. A deposit followed by "the rest" is simply two payments.
 - **Quick sale** is one short form for the most common case: a digital invitation paid now. It takes the client's name (existing or new), the title, the amount, the wallet and the date, and it creates the client (if new), the engagement and the payment in one step.
+- **"Is there a subscription?"** is an optional question on quick sale, a new job and an offer: its period, its price (in the sale's currency) and its first due date (left empty: one period after the sale). Saving the sale, or agreeing the offer, creates the renewal in the same step, linked to the engagement, with a cost of 0 until someone adds one. It is never revenue until a payment is recorded. An offer may be a subscription alone, with no one-time price. Cancelling a job does not stop its subscription; that is done on the renewal.
 
 ### 4.3 Servers
 - Record each server: name, provider, IP, region, monthly cost and its currency, notes.
@@ -140,9 +146,9 @@ And one ownership flag:
 
 Example: a site sold for 10,000 EGP. The domain costs $20/year and the client is charged $50/year. The cycle's cost is a $20 expense and its collection is a $50 payment. The margin shown is $30.
 
-Renewal fields: name, vendor, client (nullable), asset (nullable), engagement (nullable), server (nullable, for hosting), renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle (monthly | yearly), notes.
+Renewal fields: name, vendor, client (nullable), asset (nullable), engagement (nullable), server (nullable, for hosting), renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle (monthly | two_months | quarterly | half_yearly | yearly), notes.
 
-**Alert rule:** N days before a cycle's due date (default 30, configurable), the cycle appears in "Due soon" with two actions side by side — "renew this" for the cost and "collect this" for the charge — and a notification is created.
+**Alert rule:** N days before a cycle's due date (default 30, configurable; for short periods never more than 7 days for monthly, 14 for every 2 or 3 months), the cycle appears in "Due soon" with two actions side by side — "renew this" for the cost and "collect this" for the charge — and a notification is created.
 
 ### 4.6 Wallets and money in
 - **Wallets:** name, kind (instapay | vodafone_cash | bank | cash | card | other), currency, holder (a partner, or the company), active.
@@ -241,7 +247,7 @@ Every table has `id` (uuid), `created_at` (timestamptz, default now) and `update
 **partner_ledger** — partner_id, kind, amount_egp, occurred_on, month_close_id (nullable), expense_id (nullable), note
 
 **clients** — name, company, phone, email, first_work_at, status (active | paused | archived), notes, search_text (normalized)
-**engagements** — client_id, type, title, scope_notes, size (small | medium | large, nullable), price, currency, delivered_at, status (lead | offer_sent | in_progress | delivered | cancelled | lost), follow_up_at (offers only). lead, offer_sent and lost are offers: never counted as money
+**engagements** — client_id, type, title, scope_notes, size (small | medium | large, nullable), price, currency, delivered_at, status (lead | offer_sent | in_progress | delivered | cancelled | lost), follow_up_at (offers only), sub_price? and sub_cycle? (the subscription offered; the renewal is made from them on agreeing). lead, offer_sent and lost are offers: never counted as money
 **servers** — name, provider, ip, region, monthly_cost, cost_currency, notes
 **assets** — client_id, engagement_id?, kind, name, url, server_id?, provider, status (active | suspended | expired), notes
 **renewals** — name, vendor, client_id?, asset_id?, engagement_id?, server_id?, renewed_by, cost_amount, cost_currency, client_price, client_currency, cycle, active, notes

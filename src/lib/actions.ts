@@ -6,10 +6,10 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/smart-form";
 import { requirePartner } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { parseDay, toDay } from "@/lib/format";
-import { failed, validate } from "@/lib/form";
-import { LANG_COOKIE } from "@/lib/i18n";
-import { markRenewed, setNextDue, undoRenewed } from "@/lib/renewals";
+import { fmt, parseDay, toDay } from "@/lib/format";
+import { failed, fieldError, validate } from "@/lib/form";
+import { getDict, LANG_COOKIE } from "@/lib/i18n";
+import { createSubscription, markRenewed, setNextDue, undoRenewed } from "@/lib/renewals";
 import {
   assetSchema,
   clientSchema,
@@ -87,13 +87,29 @@ export async function saveEngagement(
   try {
     if (id) await db.engagement.update({ where: { id, status: { in: [...JOB_STATUS] } }, data: fields });
     else {
-      await db.engagement.create({ data: { ...fields, clientId, createdBy: me.id } });
+      const t = await getDict();
+      await db.$transaction(async (tx) => {
+        const job = await tx.engagement.create({ data: { ...fields, clientId, createdBy: me.id } });
+        if (d.subCycle)
+          await createSubscription(tx, {
+            name: fmt(t.renewals.sub.name, { title: d.title }),
+            clientId,
+            engagementId: job.id,
+            price: d.subPrice!,
+            currency: d.currency,
+            cycle: d.subCycle,
+            soldOn: fields.occurredOn,
+            firstDue: optDate(d.subFirstDue),
+          });
+      });
       // First job sets the client's "since" date when it was left empty.
       await db.client.updateMany({ where: { id: clientId, firstWorkAt: null }, data: { firstWorkAt: fields.occurredOn } });
     }
   } catch {
     return failed(v.values);
   }
+  revalidatePath("/");
+  revalidatePath("/renewals");
   redirect(`/clients/${clientId}?tab=work`);
 }
 
@@ -147,12 +163,18 @@ export async function saveRenewal(id: string | null, _prev: FormState, data: For
   if (!v.ok) return v.state;
   const d = v.data;
 
-  // An asset implies its client; keep them consistent.
+  // An asset or a job implies its client; keep them consistent.
   let clientId = d.clientId;
   if (d.assetId) {
     const asset = await db.asset.findUnique({ where: { id: d.assetId } });
     if (!asset) return failed(v.values, "not_found");
     clientId = asset.clientId;
+  }
+  if (d.engagementId) {
+    const job = await db.engagement.findUnique({ where: { id: d.engagementId }, select: { clientId: true } });
+    if (!job) return failed(v.values, "not_found");
+    if (d.assetId && job.clientId !== clientId) return fieldError(v.values, "engagementId", "other_client");
+    clientId = job.clientId;
   }
 
   const fields = {
@@ -160,6 +182,7 @@ export async function saveRenewal(id: string | null, _prev: FormState, data: For
     vendor: d.vendor,
     clientId,
     assetId: d.assetId,
+    engagementId: d.engagementId,
     serverId: d.serverId,
     renewedBy: d.renewedBy,
     costAmount: d.costAmount,

@@ -40,6 +40,7 @@ export default async function RenewalPage({
       include: {
         client: { select: { id: true, name: true, phone: true } },
         asset: { select: { name: true } },
+        engagement: { select: { title: true } },
         server: { select: { id: true, name: true } },
         cycles: {
           orderBy: { dueAt: "desc" },
@@ -62,6 +63,7 @@ export default async function RenewalPage({
 
   const details: [string, string | null | undefined][] = [
     [t.renewals.fields.vendor, r.vendor],
+    [t.renewals.fields.engagement, r.engagement?.title],
     [t.renewals.fields.asset, r.asset?.name],
     [t.renewals.fields.server, r.server?.name],
     [t.renewals.fields.cycle, t.enums.cycle[r.cycle]],

@@ -68,6 +68,7 @@ export async function clientView(clientId: string) {
         renewedBy: true,
         clientPrice: true,
         clientCurrency: true,
+        cycle: true,
         cycles: {
           where: { status: { in: ["upcoming", "due", "paid_cost", "collected"] } },
           select: { dueAt: true, status: true },
@@ -101,6 +102,7 @@ export async function clientView(clientId: string) {
           dueAt: c.dueAt,
           price: pi(r.clientPrice),
           currency: r.clientCurrency,
+          every: r.cycle,
           byClient: r.renewedBy === "client",
           paid: c.status === "collected",
         })),

@@ -83,6 +83,7 @@ export function closedPage(lang: Lang) {
 
 export async function openPage(token: string, v: NonNullable<Awaited<ReturnType<typeof clientView>>>, expiresAt: Date, lang: Lang) {
   const t = (lang === "ar" ? ar : en).clientPage;
+  const per = (lang === "ar" ? ar : en).renewals.sub.every;
   const biz = await business();
   const m = (p: number, c: string) => `<bdi>${e(formatMoney(p / 100, c, lang))}</bdi>`;
   const d = (x: Date) => e(formatDate(x, lang));
@@ -109,7 +110,7 @@ ${i.left > 0 ? `<div class="muted">${e(fmt(t.due, { date: formatDate(i.dueAt, la
 ${list(
   t.renewals,
   v.renewals.map(
-    (r) => `<li><div class="row"><b dir="auto">${e(r.name)}</b><span>${r.byClient || r.price === 0 ? "" : m(r.price, r.currency)}</span></div>
+    (r) => `<li><div class="row"><b dir="auto">${e(r.name)}</b><span>${r.byClient || r.price === 0 ? "" : `${m(r.price, r.currency)} <small class="muted">${e(per[r.every])}</small>`}</span></div>
 <div class="row muted"><span>${d(r.dueAt)}</span><span class="ok">${r.paid ? e(t.paid) : r.byClient ? `<span class="muted">${e(t.byClient)}</span>` : ""}</span></div></li>`,
   ),
   t.noRenewals,

@@ -59,7 +59,8 @@ export const OFFER_OPEN = ["lead", "offer_sent"] as const;
 export const ASSET_KINDS = ["website", "system", "domain", "subscription", "other"] as const;
 export const ASSET_STATUS = ["active", "suspended", "expired"] as const;
 export const RENEWED_BY = ["digitiva", "client"] as const;
-export const CYCLES = ["monthly", "yearly"] as const;
+export const CYCLES = ["monthly", "two_months", "quarterly", "half_yearly", "yearly"] as const;
+export type Cycle = (typeof CYCLES)[number];
 
 export const clientSchema = z.object({
   name: req(120),
@@ -97,7 +98,26 @@ export const businessSchema = z.object({
   extra: extraDetails,
 });
 
-export const engagementSchema = z.object({
+/** "Is there a subscription?": the period picks yes, and then a price is needed. The first date may be left out. */
+const subscription = {
+  subCycle: z
+    .string()
+    .optional()
+    .default("")
+    .refine((v) => v === "" || (CYCLES as readonly string[]).includes(v), { error: "invalid_choice" })
+    .transform((v) => (v === "" ? null : (v as Cycle))),
+  subPrice: z
+    .string()
+    .optional()
+    .default("")
+    .transform((v) => normalizeNumber(v) || null)
+    .refine((v) => v === null || (MONEY.test(v) && Number(v) > 0), { error: "invalid_amount" }),
+  subFirstDue: optDay.optional().default(null),
+};
+const subPriced = (v: { subCycle: Cycle | null; subPrice: string | null }) => !v.subCycle || !!v.subPrice;
+const subError = { error: "required", path: ["subPrice"] };
+
+const engagementShape = z.object({
   type: oneOf(ENGAGEMENT_TYPES),
   title: req(160),
   size: z
@@ -110,7 +130,9 @@ export const engagementSchema = z.object({
   deliveredAt: optDay,
   occurredOn: day,
   scopeNotes: opt(4000),
+  ...subscription,
 });
+export const engagementSchema = engagementShape.refine(subPriced, subError);
 
 /** A possible client's offer. Its price may wait until an offer is really sent. */
 export const offerSchema = z
@@ -123,7 +145,7 @@ export const offerSchema = z
       .default(null),
     type: oneOf(ENGAGEMENT_TYPES),
     title: req(160),
-    size: engagementSchema.shape.size,
+    size: engagementShape.shape.size,
     price: z
       .string()
       .transform((v) => normalizeNumber(v) || "0")
@@ -132,8 +154,12 @@ export const offerSchema = z
     status: oneOf(OFFER_OPEN),
     followUpAt: optDay,
     scopeNotes: opt(4000),
+    subCycle: subscription.subCycle,
+    subPrice: subscription.subPrice,
   })
-  .refine((v) => v.status === "lead" || Number(v.price) > 0, { error: "offer_price", path: ["price"] });
+  .refine(subPriced, subError)
+  // A subscription alone is an offer too.
+  .refine((v) => v.status === "lead" || Number(v.price) > 0 || !!v.subCycle, { error: "offer_price", path: ["price"] });
 
 export const serverSchema = z.object({
   name: req(120),
@@ -163,6 +189,7 @@ export const renewalSchema = z
     vendor: opt(120),
     clientId: optId,
     assetId: optId,
+    engagementId: optId,
     serverId: optId,
     renewedBy: oneOf(RENEWED_BY),
     // Hidden (not submitted) when the client renews it; treated as 0.
@@ -314,7 +341,9 @@ export const quickSaleSchema = z
     amount: positive,
     walletId: id,
     receivedAt: day,
+    ...subscription,
   })
+  .refine(subPriced, subError)
   .refine((v) => v.clientId || v.clientName, { error: "client_or_name", path: ["clientName"] });
 
 // ───────── documents (spec §4.12) ─────────

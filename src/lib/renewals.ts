@@ -1,20 +1,57 @@
 import "server-only";
-import type { Cycle } from "@/generated/prisma/client";
+import type { Currency, Prisma } from "@/generated/prisma/client";
+import { type Cycle, CYCLES } from "@/lib/schemas";
+import { nextDueDate, noticeDays } from "@/lib/cycles";
 import { db } from "@/lib/db";
 import { parseDay, todayCairo, toDay } from "@/lib/format";
 
 // Renewal cycles (spec §4.5): every period is its own row, so history is never overwritten.
-// A cycle's period starts on its due date; the next cycle starts one month/year later.
+// A cycle's period starts on its due date; the next cycle starts one period later.
 
 const OPEN = ["upcoming", "due", "paid_cost", "collected"] as const;
 
-/** Add one cycle to a date, clamping to month end (31 Jan + 1 month = 28/29 Feb). */
-export function nextDueDate(from: Date, cycle: Cycle) {
-  const y = from.getUTCFullYear();
-  const m = from.getUTCMonth() + (cycle === "monthly" ? 1 : 12);
-  const d = from.getUTCDate();
-  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m, Math.min(d, lastDay)));
+/** Include for a job's subscriptions, each with its next open date. */
+export const subscriptionsOf = {
+  orderBy: { createdAt: "asc" },
+  include: { cycles: { where: { status: { in: [...OPEN] } }, orderBy: { dueAt: "asc" }, take: 1 } },
+} satisfies Prisma.Engagement$renewalsArgs;
+
+/** Which open cycles are inside their notice window (or overdue); short periods have a shorter one. */
+export function dueWithinNotice(setting: number): Prisma.RenewalCycleWhereInput {
+  return {
+    status: { in: [...OPEN] },
+    OR: CYCLES.map((cycle) => {
+      const until = parseDay(todayCairo());
+      until.setUTCDate(until.getUTCDate() + noticeDays(cycle, setting));
+      return { dueAt: { lte: until }, renewal: { active: true, cycle } };
+    }),
+  };
+}
+
+/**
+ * The subscription sold with a job: a renewal the client pays and that costs us nothing until someone
+ * adds a cost. Without a first date it starts one period after the sale.
+ */
+export async function createSubscription(
+  tx: Prisma.TransactionClient,
+  s: { name: string; clientId: string; engagementId: string; price: string; currency: Currency; cycle: Cycle; soldOn: Date; firstDue: Date | null },
+) {
+  const due = s.firstDue ?? nextDueDate(s.soldOn, s.cycle);
+  return tx.renewal.create({
+    data: {
+      name: s.name.slice(0, 160),
+      clientId: s.clientId,
+      engagementId: s.engagementId,
+      renewedBy: "digitiva",
+      costAmount: "0",
+      costCurrency: s.currency,
+      clientPrice: s.price,
+      clientCurrency: s.currency,
+      cycle: s.cycle,
+      occurredOn: s.soldOn,
+      cycles: { create: { periodStart: due, dueAt: due } },
+    },
+  });
 }
 
 export async function alertDays() {
@@ -31,14 +68,11 @@ export function openCycle(renewalId: string) {
   });
 }
 
-/** Open cycles of active renewals due within the alert window (or overdue). */
+/** Open cycles of active renewals due within their notice window (or overdue). */
 export async function dueSoon(limit = 20) {
   const days = await alertDays();
-  const horizon = parseDay(todayCairo());
-  horizon.setUTCDate(horizon.getUTCDate() + days);
-
   const cycles = await db.renewalCycle.findMany({
-    where: { status: { in: [...OPEN] }, dueAt: { lte: horizon }, renewal: { active: true } },
+    where: dueWithinNotice(days),
     include: { renewal: { include: { client: true, asset: true } } },
     orderBy: { dueAt: "asc" },
     take: limit,

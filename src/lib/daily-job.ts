@@ -6,7 +6,8 @@ import { invoicePaid, overdueGraceDays } from "@/lib/invoices";
 import { addMonths, closeGate, closeOf, currentMonth, latestFx, monthFigures, pi } from "@/lib/money";
 import { pushPending } from "@/lib/push";
 import { dueFollowUps } from "@/lib/offers";
-import { alertDays } from "@/lib/renewals";
+import { CYCLE_MONTHS, noticeDays } from "@/lib/cycles";
+import { alertDays, dueWithinNotice } from "@/lib/renewals";
 import { JOB_STATUS } from "@/lib/schemas";
 
 // The daily check (spec §8), run at 09:00 Africa/Cairo. Each notification is created once per
@@ -39,11 +40,9 @@ function bucketFor(daysLeft: number, window: number) {
 }
 
 async function renewals(created: string[]) {
-  const window = await alertDays();
-  const horizon = parseDay(todayCairo());
-  horizon.setUTCDate(horizon.getUTCDate() + window);
+  const setting = await alertDays();
   const cycles = await db.renewalCycle.findMany({
-    where: { status: { in: [...OPEN] }, dueAt: { lte: horizon }, renewal: { active: true } },
+    where: dueWithinNotice(setting),
     include: { renewal: { include: { client: { select: { name: true } } } } },
   });
 
@@ -67,7 +66,7 @@ async function renewals(created: string[]) {
     if (days < 0) {
       if (await raise({ kind: "renewal_overdue", entityType: "renewal_cycle", entityId: c.id, cycleKey: "overdue", dueAt: c.dueAt, href, data })) created.push("renewal_overdue");
     } else {
-      const bucket = bucketFor(days, window);
+      const bucket = bucketFor(days, noticeDays(r.cycle, setting));
       if (bucket === null) continue;
       if (await raise({ kind: "renewal_due", entityType: "renewal_cycle", entityId: c.id, cycleKey: `d${bucket}`, dueAt: c.dueAt, href, data })) created.push("renewal_due");
     }
@@ -109,7 +108,7 @@ async function servers(created: string[]) {
     let charged = 0;
     let priced = true;
     for (const r of s.renewals) {
-      const monthly = toEgp(Number(r.clientPrice.toString()) / (r.cycle === "yearly" ? 12 : 1), r.clientCurrency);
+      const monthly = toEgp(Number(r.clientPrice.toString()) / CYCLE_MONTHS[r.cycle], r.clientCurrency);
       if (monthly === null) priced = false;
       else charged += monthly;
     }

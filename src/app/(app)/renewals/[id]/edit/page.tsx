@@ -15,7 +15,7 @@ export default async function EditRenewalPage({ params }: { params: Promise<{ id
   const t = await getDict();
   const renewal = await db.renewal.findUnique({ where: { id } }).catch(() => null);
   if (!renewal) notFound();
-  const [choices, cycle] = await Promise.all([renewalChoices(), openCycle(id)]);
+  const [choices, cycle] = await Promise.all([renewalChoices(renewal.engagementId), openCycle(id)]);
 
   return (
     <>

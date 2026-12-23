@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Amount, MoneyRow } from "@/components/money";
 import { Card, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import { requirePartner } from "@/lib/auth";
+import { timesDue } from "@/lib/cycles";
 import { db } from "@/lib/db";
 import { fmt, formatMoney, formatMonth, parseDay, todayCairo, toDay } from "@/lib/format";
 import { getI18n } from "@/lib/i18n";
@@ -90,8 +91,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   let usd = 0;
   for (const r of usdRenewals) {
     const due = r.cycles[0]?.dueAt;
-    if (r.cycle === "monthly") usd += pi(r.costAmount) * 12;
-    else if (due && due <= horizon) usd += pi(r.costAmount);
+    if (due) usd += pi(r.costAmount) * timesDue(due, r.cycle, horizon);
   }
   for (const s of usdServers) usd += pi(s.monthlyCost) * 12;
 

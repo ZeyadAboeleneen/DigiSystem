@@ -1,6 +1,7 @@
 import { MoneyRow } from "@/components/money";
 import { Badge } from "@/components/ui";
 import type { Dict } from "@/i18n/en";
+import type { Cycle } from "@/lib/schemas";
 import { daysFromToday, fmt, formatDate, formatMoney, type Lang } from "@/lib/format";
 
 type Offer = {
@@ -8,6 +9,8 @@ type Offer = {
   title: string;
   price: { toString(): string };
   currency: string;
+  subPrice: { toString(): string } | null;
+  subCycle: Cycle | null;
   status: "lead" | "offer_sent" | "in_progress" | "delivered" | "cancelled" | "lost";
   followUpAt: Date | null;
   client: { name: string };
@@ -23,6 +26,7 @@ export function OfferRow({ o, t, lang }: { o: Offer; t: Dict; lang: Lang }) {
       sub={
         <>
           <span dir="auto">{o.title}</span>
+          {o.subPrice && o.subCycle && <span> · {formatMoney(o.subPrice, o.currency, lang)} {t.renewals.sub.every[o.subCycle]}</span>}
           {when && <span className={late ? "font-semibold text-warn" : undefined}> · {when}</span>}
         </>
       }
